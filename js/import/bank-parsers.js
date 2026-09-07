@@ -292,6 +292,26 @@
   // =========================================================================
   // 4. თიბისი ბანკის PDF ამონაწერის პარსერი (2D Coordinates & Table)
   // =========================================================================
+  function cleanTbcDescription(descStr, infoStr) {
+    let cleanInfo = (infoStr || '')
+      .replace(/TBCBank_ის\s+MC\s+ბარათებით[^\n,]*/gi, '')
+      .replace(/თიბისი\s+ბანკის\s+MC\s+ბარათებით[^\n,]*/gi, '')
+      .replace(/სავაჭრო\s+ობიექტებში\s+სხვა\s+ბანკის[^\n,]*/gi, '')
+      .replace(/მერჩანტებში\s+შესრულებული[^\n,]*/gi, '')
+      .replace(/ტერმინალებში[^\n,]*/gi, '')
+      .replace(/TBCBGE22/g, '')
+      .replace(/GE\d{2}TB\d{16}/g, '')
+      .replace(/[,;]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    let cleanDesc = (descStr || '').replace(/\s+/g, ' ').trim();
+    if (cleanInfo.length > 0) {
+      return cleanDesc + ' - ' + cleanInfo;
+    }
+    return cleanDesc;
+  }
+
   function parseTbcPdfWithCoords(pages) {
     if (!Array.isArray(pages) || pages.length === 0) return [];
     const transactions = [];
@@ -339,17 +359,19 @@
         if (amountCents === 0) continue;
 
         const date = normalizeDate(dItem.str);
-        const fullDesc = (descParts.join(' ') + ' ' + infoParts.join(' ')).trim();
+        const rawFullDesc = (descParts.join(' ') + ' ' + infoParts.join(' ')).trim();
 
         let bankTxId = null;
-        const idMatch = fullDesc.match(/\b(GE\d{2}TB\d{16})\b/);
+        const idMatch = rawFullDesc.match(/\b(GE\d{2}TB\d{16})\b/);
         if (idMatch) bankTxId = idMatch[1];
+
+        const cleanDesc = cleanTbcDescription(descParts.join(' '), infoParts.join(' '));
 
         transactions.push({
           date,
           amount: amountCents,
           type,
-          description: fullDesc || 'პირადი გადარიცხვა თიბისიში',
+          description: cleanDesc || 'პირადი გადარიცხვა თიბისიში',
           bankTxId,
           currency: 'GEL'
         });
@@ -434,16 +456,18 @@
       }
       runningBalance = balFloat;
 
-      const desc = fullText
+      let desc = fullText
         .replace(dateRegex, '')
         .replace(/(\d+[\.,]\d{2})\s+(\d+[\.,]\d{2})\s*$/, '')
         .trim();
+
+      const cleanDesc = cleanTbcDescription(desc, '');
 
       transactions.push({
         date,
         amount: amountCents,
         type,
-        description: desc || 'თიბისი ოპერაცია',
+        description: cleanDesc || 'თიბისი ოპერაცია',
         bankTxId: null,
         currency: 'GEL'
       });

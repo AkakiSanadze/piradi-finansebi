@@ -409,7 +409,10 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   transition: background-color 0.15s;
-  gap: 12px;
+  gap: 16px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .tx-item:hover {
@@ -421,6 +424,8 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
+  flex: 1 1 0%;
+  overflow: hidden;
 }
 
 .tx-icon-wrapper {
@@ -437,6 +442,9 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  flex: 1 1 0%;
+  overflow: hidden;
+  gap: 2px;
 }
 
 .tx-desc {
@@ -446,6 +454,9 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tx-meta {
@@ -455,6 +466,8 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .tx-right {
@@ -463,6 +476,7 @@
   align-items: flex-end;
   gap: 4px;
   flex-shrink: 0;
+  min-width: fit-content;
 }
 
 .tx-amount {

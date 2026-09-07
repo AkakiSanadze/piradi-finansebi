@@ -195,15 +195,15 @@
 
           return `
             <div class="tx-item" data-id="${tx.id}">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <input type="checkbox" class="tx-select-checkbox" data-id="${tx.id}" ${isSelected ? 'checked' : ''} style="width: 18px; height: 18px; cursor: pointer;">
+              <div class="tx-left">
+                <input type="checkbox" class="tx-select-checkbox" data-id="${tx.id}" ${isSelected ? 'checked' : ''} style="width: 18px; height: 18px; cursor: pointer; flex-shrink: 0;">
                 
                 <div class="tx-icon-wrapper" style="background-color: ${iconBg}; color: ${iconColor};">
                   ${Components.renderIcon(iconName, 20)}
                 </div>
 
                 <div class="tx-details">
-                  <span class="tx-desc">${Components.escapeHtml(tx.description || cat.name)}</span>
+                  <span class="tx-desc" title="${Components.escapeHtml(tx.description || cat.name)}">${Components.escapeHtml(tx.description || cat.name)}</span>
                   <div class="tx-meta">
                     <span>${tx.date}</span>
                     <span>•</span>

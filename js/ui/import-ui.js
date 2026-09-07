@@ -393,11 +393,11 @@
 
       return `
         <div class="tx-item" style="border-left: 4px solid ${isDup ? 'var(--color-warning)' : (item.type === 'INCOME' ? 'var(--color-income)' : 'var(--border-color)')}; background-color: ${isDup ? 'var(--color-warning-subtle)' : 'var(--bg-card)'};">
-          <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-            <input type="checkbox" class="import-item-check" data-idx="${index}" ${isChecked ? 'checked' : ''} style="width: 18px; height: 18px; cursor: pointer;">
+          <div class="tx-left">
+            <input type="checkbox" class="import-item-check" data-idx="${index}" ${isChecked ? 'checked' : ''} style="width: 18px; height: 18px; cursor: pointer; flex-shrink: 0;">
             
             <div class="tx-details">
-              <span class="tx-desc">${Components.escapeHtml(item.description)}</span>
+              <span class="tx-desc" title="${Components.escapeHtml(item.description)}">${Components.escapeHtml(item.description)}</span>
               <div class="tx-meta">
                 <span>${item.date}</span>
                 <span>•</span>
@@ -408,7 +408,7 @@
             </div>
           </div>
 
-          <div style="display: flex; align-items: center; gap: 12px;">
+          <div style="display: flex; align-items: center; gap: 12px; flex-shrink: 0;">
             <select class="form-select import-item-category" data-idx="${index}" style="min-height: 34px; padding: 4px 8px; font-size: 12.5px; width: 150px;">
               <option value="">კატეგორია...</option>
               ${categories.map(c => `<option value="${c.id}" ${item.categoryId === c.id ? 'selected' : ''}>${Components.escapeHtml(c.name)}</option>`).join('')}
