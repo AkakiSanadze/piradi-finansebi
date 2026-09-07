@@ -47,6 +47,36 @@
     const balances = state.getTotalBalances();
     const monthTotals = state.getMonthTotals(monthStr);
 
+    // ფინანსური ინსაითები და KPI მეტრიკები (GEL)
+    const gelIncome = monthTotals.GEL.income || 0;
+    const gelExpense = monthTotals.GEL.expense || 0;
+    const netCashflow = gelIncome - gelExpense;
+
+    // დაზოგვის მაჩვენებელი % (Savings Rate)
+    const savingsRate = gelIncome > 0
+      ? Math.max(0, Math.round(((gelIncome - gelExpense) / gelIncome) * 100))
+      : 0;
+
+    // დღეების გამოთვლა საშუალო და საპროგნოზო ხარჯებისთვის
+    const yearNum = parseInt(mYear, 10);
+    const monthNum = parseInt(mMonth, 10);
+    const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
+
+    const isCurrentMonth = (today.getFullYear() === yearNum && (today.getMonth() + 1) === monthNum);
+    const isPastMonth = (yearNum < today.getFullYear() || (yearNum === today.getFullYear() && monthNum < (today.getMonth() + 1)));
+
+    let daysPassed = daysInMonth;
+    if (isCurrentMonth) {
+      daysPassed = Math.max(1, Math.min(today.getDate(), daysInMonth));
+    } else if (!isPastMonth) {
+      daysPassed = 1;
+    }
+
+    const dailyAvg = daysPassed > 0 ? Math.round(gelExpense / daysPassed) : 0;
+    const projectedExpense = isCurrentMonth
+      ? Math.round(dailyAvg * daysInMonth)
+      : (isPastMonth ? gelExpense : 0);
+
     // 2. ხარჯების განაწილება კატეგორიებით (GEL და USD)
     const gelCatExpenses = state.getMonthCategoryExpenses(monthStr, 'GEL');
     const usdCatExpenses = state.getMonthCategoryExpenses(monthStr, 'USD');
@@ -59,6 +89,15 @@
 
     // 5. ბოლო ოპერაციები (5 ცალი)
     const recentTx = state.transactions.filter(t => !t.isArchived).slice(0, 5);
+
+    // 6. თვის ტოპ 5 მსხვილი ხარჯი (იდეა 3)
+    const topExpenses = state.transactions
+      .filter(t => !t.isArchived && t.type === 'EXPENSE' && t.date && t.date.startsWith(monthStr))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5);
+
+    // 7. ანგარიშების მიმოხილვა (იდეა 4)
+    const activeAccounts = state.accounts.filter(a => !a.isArchived);
 
     const categoriesMap = new Map(state.categories.map(c => [c.id, c]));
     const accountsMap = new Map(state.accounts.map(a => [a.id, a]));
@@ -123,10 +162,55 @@
         </div>
       </div>
 
+      <!-- Financial Insights & Health KPIs (იდეა 1) -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background-color: ${netCashflow >= 0 ? 'var(--color-income-subtle)' : 'var(--color-expense-subtle)'}; color: ${netCashflow >= 0 ? 'var(--color-income)' : 'var(--color-expense)'};">
+            ${Components.renderIcon(netCashflow >= 0 ? 'trending-up' : 'trending-down', 22)}
+          </div>
+          <div class="kpi-content">
+            <span class="kpi-label">წმინდა დანაზოგი (GEL)</span>
+            <span class="kpi-value" style="color: ${netCashflow >= 0 ? 'var(--color-income)' : 'var(--color-expense)'};">
+              ${netCashflow >= 0 ? '+' : '-'}${Money.format(Math.abs(netCashflow), 'GEL')}
+            </span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background-color: var(--bg-surface); color: var(--color-primary);">
+            ${Components.renderIcon('pie-chart', 22)}
+          </div>
+          <div class="kpi-content">
+            <span class="kpi-label">დაზოგვის მაჩვენებელი</span>
+            <span class="kpi-value">${savingsRate}%</span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background-color: var(--bg-surface); color: var(--text-secondary);">
+            ${Components.renderIcon('calendar', 22)}
+          </div>
+          <div class="kpi-content">
+            <span class="kpi-label">საშუალო დღიური ხარჯი</span>
+            <span class="kpi-value">${Money.format(dailyAvg, 'GEL')}</span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background-color: var(--bg-surface); color: #d97706;">
+            ${Components.renderIcon('activity', 22)}
+          </div>
+          <div class="kpi-content">
+            <span class="kpi-label">თვის საპროგნოზო ხარჯი</span>
+            <span class="kpi-value">${Money.format(projectedExpense, 'GEL')}</span>
+          </div>
+        </div>
+      </div>
+
       <!-- Main Dashboard Grid -->
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 20px;">
         
-        <!-- ხარჯების კატეგორიები (GEL) -->
+        <!-- 1. ხარჯების კატეგორიები (GEL) -->
         <div class="card">
           <div class="card-header">
             <h2 class="card-title">ხარჯების განაწილება (${mMonth}/${mYear})</h2>
@@ -137,7 +221,7 @@
           </div>
         </div>
 
-        <!-- ყოველთვიური ბიუჯეტები -->
+        <!-- 2. ყოველთვიური ბიუჯეტები -->
         <div class="card">
           <div class="card-header">
             <h2 class="card-title">ბიუჯეტების მდგომარეობა (${mMonth}/${mYear})</h2>
@@ -148,7 +232,7 @@
           </div>
         </div>
 
-        <!-- დანაზოგის მიზნები -->
+        <!-- 3. დანაზოგის მიზნები -->
         <div class="card">
           <div class="card-header">
             <h2 class="card-title">დანაზოგის მიზნები</h2>
@@ -159,7 +243,7 @@
           </div>
         </div>
 
-        <!-- ბოლო ოპერაციები -->
+        <!-- 4. ბოლო ოპერაციები -->
         <div class="card">
           <div class="card-header">
             <h2 class="card-title">ბოლო ოპერაციები</h2>
@@ -167,6 +251,28 @@
           </div>
           <div class="card-body">
             ${renderRecentTransactions(recentTx, categoriesMap, accountsMap)}
+          </div>
+        </div>
+
+        <!-- 5. თვის ტოპ 5 ხარჯი (იდეა 3) -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">თვის ტოპ 5 ხარჯი (${mMonth}/${mYear})</h2>
+            <span class="badge" style="background-color: var(--bg-surface); color: var(--text-muted); font-size: 11px;">ტოპ 5</span>
+          </div>
+          <div class="card-body">
+            ${renderTopExpenses(topExpenses, categoriesMap, accountsMap)}
+          </div>
+        </div>
+
+        <!-- 6. ანგარიშების მიმოხილვა (იდეა 4) -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">ანგარიშების მიმოხილვა</h2>
+            <button class="btn btn-secondary btn-sm" data-tab="accounts">მართვა</button>
+          </div>
+          <div class="card-body">
+            ${renderAccountsSnapshot(activeAccounts, state)}
           </div>
         </div>
 
@@ -335,6 +441,95 @@
               <div class="tx-right">
                 <span class="tx-amount ${amountClass}">
                   ${sign}${Money.format(tx.amount, acc.currency)}
+                </span>
+                <span class="badge ${acc.currency === 'USD' ? 'badge-usd' : 'badge-gel'}">${acc.currency}</span>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderTopExpenses(topExpenses, categoriesMap, accountsMap) {
+    if (!topExpenses || topExpenses.length === 0) {
+      return `<div style="text-align:center; padding: 24px 0; color: var(--text-muted);">არჩეულ თვეში ხარჯები არ არის</div>`;
+    }
+
+    return `
+      <div class="tx-list">
+        ${topExpenses.map((tx, idx) => {
+          const acc = accountsMap.get(tx.accountId) || { name: 'ანგარიში', currency: 'GEL' };
+          const cat = categoriesMap.get(tx.categoryId) || { name: 'სხვადასხვა', color: '#64748b', icon: 'tag' };
+          const rankColors = ['#ef4444', '#f97316', '#f59e0b', '#6366f1', '#8b5cf6'];
+          const rankBg = rankColors[idx] ? rankColors[idx] + '18' : 'var(--color-expense-subtle)';
+          const rankFg = rankColors[idx] || 'var(--color-expense)';
+
+          return `
+            <div class="tx-item">
+              <div class="tx-left">
+                <div class="tx-icon-wrapper" style="background-color: ${rankBg}; color: ${rankFg}; font-weight: 800; font-size: 13.5px;">
+                  #${idx + 1}
+                </div>
+                <div class="tx-details">
+                  <span class="tx-desc">${Components.escapeHtml(tx.description || cat.name)}</span>
+                  <div class="tx-meta">
+                    <span>${tx.date}</span>
+                    <span>•</span>
+                    <span>${Components.escapeHtml(acc.name)}</span>
+                    ${tx.categoryId ? `<span>•</span>${Components.renderCategoryBadge(cat)}` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="tx-right">
+                <span class="tx-amount expense">
+                  -${Money.format(tx.amount, acc.currency)}
+                </span>
+                <span class="badge ${acc.currency === 'USD' ? 'badge-usd' : 'badge-gel'}">${acc.currency}</span>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderAccountsSnapshot(accounts, state) {
+    if (!accounts || accounts.length === 0) {
+      return `
+        <div style="text-align:center; padding: 24px 0; color: var(--text-muted);">
+          აქტიური ანგარიშები არ მოიძებნა
+          <div style="margin-top: 8px;">
+            <button class="btn btn-primary btn-sm" data-tab="accounts">+ ანგარიშის დამატება</button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="tx-list">
+        ${accounts.map(acc => {
+          const bal = state.getAccountBalance(acc.id);
+          const iconName = acc.icon || (acc.type === 'CASH' ? 'wallet' : (acc.type === 'DEPOSIT' ? 'target' : 'bank'));
+          const typeLabel = acc.type === 'CASH' ? 'ნაღდი' : (acc.type === 'DEPOSIT' ? 'დეპოზიტი' : 'საბანკო');
+
+          return `
+            <div class="tx-item">
+              <div class="tx-left">
+                <div class="tx-icon-wrapper" style="background-color: var(--bg-surface); color: var(--color-primary);">
+                  ${Components.renderIcon(iconName, 20)}
+                </div>
+                <div class="tx-details">
+                  <span class="tx-desc">${Components.escapeHtml(acc.name)}</span>
+                  <div class="tx-meta">
+                    <span>${typeLabel}</span>
+                    ${acc.iban ? `<span>•</span><span style="font-family: monospace; font-size: 11.5px;">...${acc.iban.slice(-4)}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="tx-right">
+                <span style="font-weight: 700; font-size: 14.5px; color: ${bal < 0 ? 'var(--color-expense)' : 'var(--text-primary)'};">
+                  ${Money.format(bal, acc.currency)}
                 </span>
                 <span class="badge ${acc.currency === 'USD' ? 'badge-usd' : 'badge-gel'}">${acc.currency}</span>
               </div>
