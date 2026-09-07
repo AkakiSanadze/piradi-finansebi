@@ -6,7 +6,7 @@
  * სტრატეგია: Network-First JS/CSS-ისთვის (კოდის ცვლილებები მყისიერად ამოქმედდეს),
  * Cache-First ვენდორ ბიბლიოთეკებისთვის (იშვიათად იცვლება).
  */
-const CACHE_NAME = 'pf-app-v7';
+const CACHE_NAME = 'pf-app-v8';
 
 const STATIC_ASSETS = [
   './',

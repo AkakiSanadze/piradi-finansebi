@@ -255,10 +255,16 @@
               <!-- Type Select -->
               <div class="form-group">
                 <label class="form-label">ოპერაციის ტიპი</label>
-                <div style="display: flex; gap: 8px;">
-                  <button type="button" class="btn btn-secondary tx-type-btn active" data-type="EXPENSE" style="flex: 1;">ხარჯი</button>
-                  <button type="button" class="btn btn-secondary tx-type-btn" data-type="INCOME" style="flex: 1;">შემოსავალი</button>
-                  <button type="button" class="btn btn-secondary tx-type-btn" data-type="TRANSFER" style="flex: 1;">გადარიცხვა</button>
+                <div class="tx-type-selector">
+                  <button type="button" class="tx-type-btn active expense" data-type="EXPENSE">
+                    ${Components.renderIcon('arrow-down-left', 16)} <span>ხარჯი</span>
+                  </button>
+                  <button type="button" class="tx-type-btn" data-type="INCOME">
+                    ${Components.renderIcon('arrow-up-right', 16)} <span>შემოსავალი</span>
+                  </button>
+                  <button type="button" class="tx-type-btn" data-type="TRANSFER">
+                    ${Components.renderIcon('repeat', 16)} <span>გადარიცხვა</span>
+                  </button>
                 </div>
                 <input type="hidden" id="tx-type" value="EXPENSE">
               </div>
@@ -309,10 +315,10 @@
 
               <!-- Category (Hidden for Transfer) -->
               <div class="form-group" id="group-category">
-                <label class="form-label">კატეგორია</label>
+                <label class="form-label" id="label-category">ხარჯის კატეგორია</label>
                 <select id="tx-category" class="form-select">
-                  <option value="">აირჩიეთ კატეგორია...</option>
-                  ${categories.map(c => `<option value="${c.id}">${Components.escapeHtml(c.name)} (${c.type === 'EXPENSE' ? 'ხარჯი' : 'შემოსავალი'})</option>`).join('')}
+                  <option value="">აირჩიეთ ხარჯის კატეგორია...</option>
+                  ${categories.filter(c => c.type === 'EXPENSE').map(c => `<option value="${c.id}">${Components.escapeHtml(c.name)}</option>`).join('')}
                 </select>
               </div>
 
@@ -395,8 +401,17 @@
         }
       });
 
-      // Edit & Delete Transaction
+      // Edit & Delete Transaction & Type Switcher delegation
       document.addEventListener('click', (e) => {
+        const typeBtn = e.target.closest('.tx-type-btn');
+        if (typeBtn) {
+          const type = typeBtn.dataset.type;
+          if (type) {
+            setTransactionModalType(type);
+          }
+          return;
+        }
+
         const editBtn = e.target.closest('.btn-edit-tx');
         if (editBtn) {
           const id = editBtn.dataset.id;
@@ -465,13 +480,12 @@
 
     // Type Switcher in Modal
     document.querySelectorAll('.tx-type-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tx-type-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
         const type = btn.dataset.type;
-        const txTypeEl = document.getElementById('tx-type');
-        if (txTypeEl) txTypeEl.value = type;
-        updateModalTypeFields(type);
+        if (type) {
+          setTransactionModalType(type);
+        }
       });
     });
 
@@ -557,14 +571,87 @@
     bindModalEvents();
   }
 
-  function updateModalTypeFields(type) {
+  function setTransactionModalType(type, selectedCategoryId = null) {
+    const txTypeEl = document.getElementById('tx-type');
+    if (txTypeEl) txTypeEl.value = type;
+
+    // Button states & vivid styling
+    document.querySelectorAll('.tx-type-btn').forEach(btn => {
+      const btnType = btn.dataset.type;
+      const isActive = btnType === type;
+      btn.classList.toggle('active', isActive);
+      btn.classList.remove('expense', 'income', 'transfer');
+      if (isActive) {
+        if (type === 'EXPENSE') {
+          btn.classList.add('expense');
+          btn.style.backgroundColor = 'var(--color-expense)';
+          btn.style.borderColor = 'var(--color-expense)';
+          btn.style.color = '#ffffff';
+        } else if (type === 'INCOME') {
+          btn.classList.add('income');
+          btn.style.backgroundColor = 'var(--color-income)';
+          btn.style.borderColor = 'var(--color-income)';
+          btn.style.color = '#ffffff';
+        } else if (type === 'TRANSFER') {
+          btn.classList.add('transfer');
+          btn.style.backgroundColor = 'var(--color-transfer)';
+          btn.style.borderColor = 'var(--color-transfer)';
+          btn.style.color = '#ffffff';
+        }
+      } else {
+        btn.style.backgroundColor = 'transparent';
+        btn.style.borderColor = 'transparent';
+        btn.style.color = 'var(--text-secondary)';
+      }
+    });
+
     const groupTransfer = document.getElementById('group-transfer-fields');
     const groupCat = document.getElementById('group-category');
     const labelAccount = document.getElementById('label-account');
+    const labelCategory = document.getElementById('label-category');
 
     if (groupTransfer) groupTransfer.style.display = (type === 'TRANSFER') ? 'block' : 'none';
     if (groupCat) groupCat.style.display = (type === 'TRANSFER') ? 'none' : 'block';
-    if (labelAccount) labelAccount.textContent = (type === 'TRANSFER') ? 'გადამრიცხველი ანგარიში' : 'ანგარიში';
+    if (labelAccount) {
+      if (type === 'TRANSFER') labelAccount.textContent = 'გადამრიცხველი ანგარიში';
+      else if (type === 'INCOME') labelAccount.textContent = 'ჩარიცხვის ანგარიში';
+      else labelAccount.textContent = 'ანგარიში';
+    }
+    if (labelCategory) {
+      labelCategory.textContent = (type === 'INCOME') ? 'შემოსავლის კატეგორია' : 'ხარჯის კატეგორია';
+    }
+
+    // Update categories dropdown dynamically
+    const catSelect = document.getElementById('tx-category');
+    if (catSelect && global.PFApp && global.PFApp.state) {
+      const state = global.PFApp.state;
+      const allCategories = state.categories ? state.categories.filter(c => !c.isArchived) : [];
+      const filteredCategories = allCategories.filter(c => c.type === type);
+
+      const placeholderText = type === 'INCOME' ? 'აირჩიეთ შემოსავლის კატეგორია...' : 'აირჩიეთ ხარჯის კატეგორია...';
+      let optionsHtml = `<option value="">${placeholderText}</option>`;
+      filteredCategories.forEach(c => {
+        const isSel = selectedCategoryId && c.id === selectedCategoryId;
+        optionsHtml += `<option value="${c.id}" ${isSel ? 'selected' : ''}>${Components.escapeHtml(c.name)}</option>`;
+      });
+
+      // Retain category if selectedCategoryId exists but was not in filtered list
+      if (selectedCategoryId && !filteredCategories.some(c => c.id === selectedCategoryId)) {
+        const orphanCat = allCategories.find(c => c.id === selectedCategoryId);
+        if (orphanCat) {
+          optionsHtml += `<option value="${orphanCat.id}" selected>${Components.escapeHtml(orphanCat.name)} (${orphanCat.type === 'INCOME' ? 'შემოსავალი' : 'ხარჯი'})</option>`;
+        }
+      }
+
+      catSelect.innerHTML = optionsHtml;
+      if (selectedCategoryId) {
+        catSelect.value = selectedCategoryId;
+      }
+    }
+  }
+
+  function updateModalTypeFields(type) {
+    setTransactionModalType(type);
   }
 
   function openTransactionModal(existingTx = null) {
@@ -620,11 +707,7 @@
     if (txDescriptionEl) txDescriptionEl.value = existingTx ? (existingTx.description || '') : '';
     if (txBankIdEl) txBankIdEl.value = existingTx ? (existingTx.bankTxId || '') : '';
 
-    document.querySelectorAll('.tx-type-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.type === type);
-    });
-
-    updateModalTypeFields(type);
+    setTransactionModalType(type, existingTx ? existingTx.categoryId : null);
     Components.openModal('modal-transaction');
 
     setTimeout(() => {
