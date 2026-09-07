@@ -7,15 +7,41 @@
   const Money = global.PFApp.Money;
   const Components = global.PFApp.Components;
 
+  let activeDashboardMonth = null;
+
   function renderDashboard() {
     const state = global.PFApp.state;
     const container = document.getElementById('tab-dashboard');
     if (!container || !state) return;
 
+    // თვეების სიის შეგროვება
+    const allMonthsSet = new Set();
     const today = new Date();
     const curYear = today.getFullYear();
     const curMonth = String(today.getMonth() + 1).padStart(2, '0');
-    const monthStr = `${curYear}-${curMonth}`;
+    const currentCalendarMonth = `${curYear}-${curMonth}`;
+    allMonthsSet.add(currentCalendarMonth);
+
+    for (const tx of state.transactions) {
+      if (tx.date && tx.date.length >= 7) {
+        allMonthsSet.add(tx.date.slice(0, 7));
+      }
+    }
+
+    const availableMonths = Array.from(allMonthsSet).sort().reverse();
+
+    if (!activeDashboardMonth || !availableMonths.includes(activeDashboardMonth)) {
+      const hasCurrentTx = state.transactions.some(t => t.date && t.date.startsWith(currentCalendarMonth));
+      if (hasCurrentTx) {
+        activeDashboardMonth = currentCalendarMonth;
+      } else {
+        const monthWithTx = availableMonths.find(m => state.transactions.some(t => t.date && t.date.startsWith(m)));
+        activeDashboardMonth = monthWithTx || currentCalendarMonth;
+      }
+    }
+
+    const monthStr = activeDashboardMonth;
+    const [mYear, mMonth] = monthStr.split('-');
 
     // 1. ნაშთები და თვის მაჩვენებლები
     const balances = state.getTotalBalances();
@@ -43,6 +69,24 @@
         <span class="privacy-banner-icon">${Components.renderIcon('shield-check', 22)}</span>
         <div>
           <strong>100% პრივატული და ლოკალური:</strong> მონაცემები ინახება მხოლოდ თქვენს მოწყობილობაზე. არანაირი სერვერი ან თვალთვალი. ბრაუზერის გასუფთავებისას მონაცემების დასაცავად რეგულარულად ჩამოტვირთეთ <strong>სარეზერვო ასლი</strong>.
+        </div>
+      </div>
+
+      <!-- Period Selector Bar -->
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; background-color: var(--bg-card); padding: 12px 18px; border-radius: var(--radius-lg); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-weight: 700; font-size: 14px; color: var(--text-primary);">📅 საანგარიშო პერიოდი:</span>
+          <select id="dashboard-month-select" class="form-select" style="min-height: 36px; padding: 4px 12px; font-weight: 600; width: auto; cursor: pointer;">
+            ${availableMonths.map(m => {
+              const [y, mo] = m.split('-');
+              const monthNamesKa = ['იანვარი', 'თებერვალი', 'მარტი', 'აპრილი', 'მაისი', 'ივნისი', 'ივლისი', 'აგვისტო', 'სექტემბერი', 'ოქტომბერი', 'ნოემბერი', 'დეკემბერი'];
+              const nameKa = monthNamesKa[parseInt(mo, 10) - 1] || mo;
+              return `<option value="${m}" ${m === monthStr ? 'selected' : ''}>${nameKa} ${y} (${mo}/${y})</option>`;
+            }).join('')}
+          </select>
+        </div>
+        <div style="font-size: 12.5px; color: var(--text-muted);">
+          ნაშთი ითვლება სრულად; შემოსავალი, ხარჯი და ბიუჯეტები — არჩეული თვისთვის
         </div>
       </div>
 
@@ -85,7 +129,7 @@
         <!-- ხარჯების კატეგორიები (GEL) -->
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">ხარჯების განაწილება (${curMonth}/${curYear})</h2>
+            <h2 class="card-title">ხარჯების განაწილება (${mMonth}/${mYear})</h2>
             <span class="badge badge-gel">GEL</span>
           </div>
           <div class="card-body">
@@ -96,7 +140,7 @@
         <!-- ყოველთვიური ბიუჯეტები -->
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">ბიუჯეტების მდგომარეობა</h2>
+            <h2 class="card-title">ბიუჯეტების მდგომარეობა (${mMonth}/${mYear})</h2>
             <button class="btn btn-secondary btn-sm" data-tab="budgets">მართვა</button>
           </div>
           <div class="card-body">
@@ -111,7 +155,7 @@
             <button class="btn btn-secondary btn-sm" data-tab="goals">ყველა მიზანი</button>
           </div>
           <div class="card-body">
-            ${renderGoalsPreview(goals)}
+            ${renderGoalsPreview(goals, accountsMap)}
           </div>
         </div>
 
@@ -130,6 +174,11 @@
     `;
 
     container.innerHTML = html;
+
+    document.getElementById('dashboard-month-select')?.addEventListener('change', (e) => {
+      activeDashboardMonth = e.target.value;
+      renderDashboard();
+    });
   }
 
   function renderCategoryBreakdown(catExpenses, totalExpense, categoriesMap, currency) {

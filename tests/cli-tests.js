@@ -324,6 +324,30 @@ async function runAllTests() {
     assert.strictEqual(transactions[0].type, 'EXPENSE');
     assert.strictEqual(transactions[1].amount, 320000);
     assert.strictEqual(transactions[1].type, 'INCOME');
+
+    // Real BOG mBank/iBank PDF layout test
+    const realBogLines = [
+      '01/08/2026 გადარიცხვა - თანხა: GEL10.00; მიმღები: ბექაური ნანა; ანგარიში: GE19BG0000000162285445GEL; -10,0',
+      '01/08/2026 გადახდა - თანხა: GEL131.00; ობიექტი: Pay.psp, Georgia; MCC:5912; -131,0',
+      '17/08/2026 ჩარიცხვა - თანხა: GEL445.00; გადმომრიცხავი: სანაძე გიორგი; 445,0',
+      '26/08/2026 ჩარიცხვა - თანხა: GEL1,024.00; გადმომრიცხავი: Lyasnikova Varvara; 1024,0',
+      '31/08/2026 გადარიცხვა - თანხა: GEL15.00; მიმღები: სანაძე აკაკი; -15,0',
+      '31/08/2026 ჩარიცხვა - თანხა: GEL15.00; გადმომრიცხავი: სანაძე აკაკი; 15,0'
+    ];
+    const realParsed = BankParsers.parsePdfLines(realBogLines, 'BOG');
+    assert.strictEqual(realParsed.length, 6);
+    assert.strictEqual(realParsed[0].type, 'EXPENSE');
+    assert.strictEqual(realParsed[0].amount, 1000);
+    assert.strictEqual(realParsed[1].type, 'EXPENSE');
+    assert.strictEqual(realParsed[1].amount, 13100);
+    assert.strictEqual(realParsed[2].type, 'INCOME');
+    assert.strictEqual(realParsed[2].amount, 44500);
+    assert.strictEqual(realParsed[3].type, 'INCOME');
+    assert.strictEqual(realParsed[3].amount, 102400); // 1024.00 GEL
+    assert.strictEqual(realParsed[4].type, 'EXPENSE');
+    assert.strictEqual(realParsed[4].amount, 1500);
+    assert.strictEqual(realParsed[5].type, 'INCOME');
+    assert.strictEqual(realParsed[5].amount, 1500);
   });
 
   test('Generic Column Mapping ოსტატი უცნობი ცხრილებისთვის', () => {

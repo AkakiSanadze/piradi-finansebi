@@ -78,6 +78,7 @@
             ${categories.map(c => `<option value="${c.id}">${Components.escapeHtml(c.name)}</option>`).join('')}
           </select>
           <button class="btn btn-primary btn-sm" id="btn-batch-apply">მინიჭება</button>
+          <button class="btn btn-danger btn-sm" id="btn-batch-delete">${Components.renderIcon('trash', 14)} წაშლა</button>
           <button class="btn btn-secondary btn-sm" id="btn-batch-clear">გაუქმება</button>
         </div>
       </div>
@@ -149,9 +150,17 @@
     }
 
     const categoriesMap = new Map(state.categories.map(c => [c.id, c]));
-    const accountsMap = new Map(state.accounts.map(a => [a.id, a]));
+    const allFilteredSelected = filtered.length > 0 && filtered.every(t => selectedTxIds.has(t.id));
 
     return `
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; margin-bottom: 12px; background: var(--bg-surface); border-radius: var(--radius-md); border: 1px solid var(--border-subtle); font-size: 13.5px;">
+        <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; user-select: none;">
+          <input type="checkbox" id="tx-select-all-checkbox" ${allFilteredSelected ? 'checked' : ''} style="width: 17px; height: 17px; cursor: pointer;">
+          <span>ყველას მონიშვნა (${filtered.length} ოპერაცია)</span>
+        </label>
+        <span style="color: var(--text-muted); font-size: 12px;">მონიშნეთ ჯგუფური წაშლის ან კატეგორიზაციისთვის</span>
+      </div>
+
       <div class="tx-list">
         ${filtered.map(tx => {
           const acc = accountsMap.get(tx.accountId) || { name: 'ანგარიში', currency: 'GEL' };
@@ -365,7 +374,16 @@
 
       // მონიშვნა ჩექბოქსებით
       document.addEventListener('change', (e) => {
-        if (e.target.classList.contains('tx-select-checkbox')) {
+        if (e.target.id === 'tx-select-all-checkbox') {
+          const filtered = getFilteredTransactions();
+          if (e.target.checked) {
+            filtered.forEach(t => selectedTxIds.add(t.id));
+          } else {
+            filtered.forEach(t => selectedTxIds.delete(t.id));
+          }
+          updateBatchBar();
+          updateTransactionsView();
+        } else if (e.target.classList.contains('tx-select-checkbox')) {
           const id = e.target.dataset.id;
           if (e.target.checked) {
             selectedTxIds.add(id);
@@ -413,6 +431,20 @@
       Components.showToast(`${count} ოპერაციას წარმატებით მიენიჭა კატეგორია`);
       updateBatchBar();
       updateTransactionsView();
+    });
+
+    // Batch Delete
+    document.getElementById('btn-batch-delete')?.addEventListener('click', async () => {
+      const count = selectedTxIds.size;
+      if (count === 0) return;
+      if (confirm(`ნამდვილად გსურთ მონიშნული ${count} ოპერაციის წაშლა?`)) {
+        const ids = Array.from(selectedTxIds);
+        await state.deleteTransactionsBatch(ids);
+        selectedTxIds.clear();
+        Components.showToast(`${count} ოპერაცია წარმატებით წაიშალა`);
+        updateBatchBar();
+        updateTransactionsView();
+      }
     });
 
     document.getElementById('btn-batch-clear')?.addEventListener('click', () => {

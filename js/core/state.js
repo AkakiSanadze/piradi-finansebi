@@ -384,6 +384,16 @@
       this.notify({ type: 'TRANSACTION_DELETED', id });
     }
 
+    async deleteTransactionsBatch(ids) {
+      if (!ids || ids.length === 0) return 0;
+      for (const id of ids) {
+        await this.storage.delete('transactions', id);
+      }
+      await this.loadAll();
+      this.notify({ type: 'TRANSACTIONS_BATCH_DELETED', count: ids.length });
+      return ids.length;
+    }
+
     async batchAssignCategory(transactionIds, categoryId) {
       const toUpdate = [];
       for (const id of transactionIds) {

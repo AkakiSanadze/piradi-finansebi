@@ -123,10 +123,13 @@
         } else {
           // თუ ცალკეა ოპერაციის ტიპი მითითებული
           const typeIdx = headers.findIndex(h => h.includes('ტიპი') || h.includes('type'));
-          if (typeIdx >= 0 && String(row[typeIdx]).toLowerCase().includes('ხარჯ')) {
+          const typeText = (typeIdx >= 0 ? String(row[typeIdx] || '') : '') + ' ' + desc;
+          if (/salary|income|credit|deposit|refund|შემოსავალ|ჩარიცხვ|ხელფას|შეტან|დაბრუნებ|კრედიტ/i.test(typeText)) {
+            type = 'INCOME';
+          } else if (/გადახდ|გადარიცხვ|განაღდებ|საკომისიო|მომსახურებ|კომუნალურ|ხარჯ|გასავალ|payment|fee|purchase|debit/i.test(typeText)) {
             type = 'EXPENSE';
           } else {
-            type = 'INCOME';
+            type = 'EXPENSE';
           }
           amountCents = Math.abs(rawCents);
         }
@@ -296,7 +299,6 @@
 
     const transactions = [];
     const dateRegex = /\b(\d{4}-\d{2}-\d{2}|\d{1,2}[./-]\d{1,2}[./-]\d{4})\b/;
-    const amountRegex = /(-?\d+[\s,]?\d*[.,]\d{2})/;
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -308,40 +310,74 @@
       const date = normalizeDate(dateMatch[1]);
       if (!date) continue;
 
-      // ვეძებთ თანხას
-      const amountMatch = line.match(amountRegex);
-      if (!amountMatch) continue;
+      // 1. თანხისა და ვალუტის ამოღება
+      let amountCents = 0;
+      let currency = null;
 
-      const rawAmtStr = amountMatch[1].replace(/\s+/g, '');
-      const rawCents = Money.toCents(rawAmtStr);
-      if (rawCents === 0) continue;
+      // ვამოწმებთ BOG-ის სპეციფიკურ ფორმატს: "თანხა:? GEL10.00" ან "თანხა GEL1,024.00"
+      const explicitAmtMatch = line.match(/თანხა:?\s*([A-Za-z]{3})?\s*([0-9,]+(?:\.[0-9]{2})?)/i);
+      if (explicitAmtMatch) {
+        if (explicitAmtMatch[1]) currency = explicitAmtMatch[1].toUpperCase();
+        const cleanAmt = explicitAmtMatch[2].replace(/,/g, '');
+        amountCents = Money.toCents(cleanAmt);
+      }
 
-      let type = (rawCents < 0 || line.includes('ხარჯი') || line.includes('გასავალი')) ? 'EXPENSE' : 'INCOME';
-      if (line.includes('შემოსავალი')) type = 'INCOME';
+      // თუ explicit არ მოიძებნა, ვეძებთ ზოგად თანხის შაბლონს (-45.50 ან 3200.00)
+      if (amountCents === 0) {
+        const generalAmtMatch = line.match(/(-?\d+[\s,]?\d*[.,]\d{1,2})/);
+        if (generalAmtMatch) {
+          const cleanAmt = generalAmtMatch[1].replace(/\s+/g, '').replace(/,/g, '.');
+          amountCents = Math.abs(Money.toCents(cleanAmt));
+        }
+      }
 
-      // აღწერისა და დოკუმენტის ნომრის ამოღება ხაზიდან
+      if (amountCents === 0) continue;
+
+      // 2. ოპერაციის ტიპი: EXPENSE vs INCOME
+      let type = 'EXPENSE';
+      const endAmountMatch = line.match(/\s(-?\d+[.,]\d+)\s*$/);
+
+      if (endAmountMatch && endAmountMatch[1].startsWith('-')) {
+        type = 'EXPENSE';
+      } else if (endAmountMatch && !endAmountMatch[1].startsWith('-') && parseFloat(endAmountMatch[1].replace(',', '.')) > 0) {
+        type = 'INCOME';
+      } else if (/salary|income|refund|deposit|ჩარიცხვ|შემოსავალ|ხელფას|შეტან|დაბრუნებ|კრედიტ/i.test(line)) {
+        type = 'INCOME';
+      } else if (/\b-\d/.test(line)) {
+        type = 'EXPENSE';
+      } else if (/გადახდ|გადარიცხვ|განაღდებ|საკომისიო|მომსახურებ|კომუნალურ|ხარჯ|გასავალ|payment|fee|purchase/i.test(line)) {
+        type = 'EXPENSE';
+      } else {
+        type = 'EXPENSE';
+      }
+
+      // 3. აღწერისა და დოკუმენტის ნომრის ამოღება ხაზიდან
       let desc = line
         .replace(dateMatch[0], '')
-        .replace(amountMatch[0], '')
+        .replace(/\s-?\d+[.,]\d+\s*$/, '') // სტრიქონის ბოლოში მყოფი ციფრი (-10,0 ან 15,0)
         .replace(/[|;]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
 
       // დოკუმენტის ID-ს ამოღება
       let bankTxId = null;
-      const idMatch = line.match(/\b([A-Za-z0-9]+-[A-Za-z0-9]+-\d+|\bBOG-\S+|\bTBC-\S+|\bLB-\S+)\b/);
+      const idMatch = desc.match(/\b([A-Za-z0-9]+-[A-Za-z0-9]+-\d+|\bBOG-\S+|\bTBC-\S+|\bLB-\S+)\b/);
       if (idMatch) {
         bankTxId = idMatch[1];
         desc = desc.replace(bankTxId, '').trim();
       }
 
+      if (!currency) {
+        currency = line.includes('USD') ? 'USD' : (line.includes('GEL') ? 'GEL' : null);
+      }
+
       transactions.push({
         date,
-        amount: Math.abs(rawCents),
+        amount: amountCents,
         type,
         description: desc || 'ამონაწერის ოპერაცია',
         bankTxId,
-        currency: line.includes('USD') ? 'USD' : (line.includes('GEL') ? 'GEL' : null)
+        currency: currency === 'USD' ? 'USD' : (currency === 'GEL' ? 'GEL' : null)
       });
     }
 
