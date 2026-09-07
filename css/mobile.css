@@ -31,6 +31,10 @@
   transform: scale(0.92);
 }
 
+.fab-add svg {
+  pointer-events: none;
+}
+
 /* Mobile Breakpoint (iPhone & Screens <= 768px) */
 @media (max-width: 768px) {
   /* Safe Areas */

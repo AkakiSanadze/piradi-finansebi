@@ -76,7 +76,6 @@
     }, duration);
   }
 
-  // Modals
   function openModal(modalId) {
     const modal = document.getElementById(modalId);
     if (modal) {
@@ -91,6 +90,24 @@
       modal.classList.remove('open');
       document.body.style.overflow = '';
     }
+  }
+
+  // დახურვა ბექდროპზე დაჭერით ან Escape ღილაკით
+  if (typeof document !== 'undefined') {
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.classList && e.target.classList.contains('modal-overlay') && e.target.classList.contains('open')) {
+        closeModal(e.target.id);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const openModalEl = document.querySelector('.modal-overlay.open');
+        if (openModalEl) {
+          closeModal(openModalEl.id);
+        }
+      }
+    });
   }
 
   // Escape HTML უსაფრთხოებისათვის (XSS პრევენცია)

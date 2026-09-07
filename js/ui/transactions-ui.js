@@ -86,9 +86,6 @@
       <div id="transactions-list-container">
         ${renderTransactionListItems()}
       </div>
-
-      <!-- Transaction Modal -->
-      ${renderTransactionModal()}
     `;
 
     bindTransactionEvents();
@@ -423,6 +420,11 @@
       updateBatchBar();
       updateTransactionsView();
     });
+  }
+
+  function bindModalEvents() {
+    const state = global.PFApp.state;
+    if (!state) return;
 
     // Modal Close
     document.getElementById('btn-close-tx-modal')?.addEventListener('click', () => Components.closeModal('modal-transaction'));
@@ -434,7 +436,8 @@
         document.querySelectorAll('.tx-type-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         const type = btn.dataset.type;
-        document.getElementById('tx-type').value = type;
+        const txTypeEl = document.getElementById('tx-type');
+        if (txTypeEl) txTypeEl.value = type;
         updateModalTypeFields(type);
       });
     });
@@ -461,21 +464,23 @@
     document.getElementById('form-transaction')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const saveBtn = document.getElementById('btn-save-tx');
-      saveBtn.disabled = true;
-      saveBtn.textContent = 'ინახება...';
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'ინახება...';
+      }
 
       try {
-        const id = document.getElementById('tx-id').value;
-        const type = document.getElementById('tx-type').value;
-        const date = document.getElementById('tx-date').value;
-        const amount = document.getElementById('tx-amount').value;
-        const accountId = document.getElementById('tx-account').value;
-        const toAccountId = document.getElementById('tx-to-account').value;
-        const toAmount = document.getElementById('tx-to-amount').value;
-        const transferFee = document.getElementById('tx-transfer-fee').value;
-        const categoryId = document.getElementById('tx-category').value;
-        const description = document.getElementById('tx-description').value;
-        const bankTxId = document.getElementById('tx-bank-id').value;
+        const id = document.getElementById('tx-id')?.value;
+        const type = document.getElementById('tx-type')?.value;
+        const date = document.getElementById('tx-date')?.value;
+        const amount = document.getElementById('tx-amount')?.value;
+        const accountId = document.getElementById('tx-account')?.value;
+        const toAccountId = document.getElementById('tx-to-account')?.value;
+        const toAmount = document.getElementById('tx-to-amount')?.value;
+        const transferFee = document.getElementById('tx-transfer-fee')?.value;
+        const categoryId = document.getElementById('tx-category')?.value;
+        const description = document.getElementById('tx-description')?.value;
+        const bankTxId = document.getElementById('tx-bank-id')?.value;
 
         const payload = {
           id: id || undefined,
@@ -493,15 +498,30 @@
 
         await state.saveTransaction(payload);
         Components.closeModal('modal-transaction');
-        Components.showToast('ოპერაცია წარმატებით შეინახა');
-        updateTransactionsView();
+        Components.showToast(id ? 'ოპერაცია განახლდა' : 'ოპერაცია წარმატებით შეინახა');
+        if (global.PFApp.Router && global.PFApp.Router.activeTab === 'transactions') {
+          updateTransactionsView();
+        }
       } catch (err) {
         alert(err.message);
       } finally {
-        saveBtn.disabled = false;
-        saveBtn.textContent = 'შენახვა';
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'შენახვა';
+        }
       }
     });
+  }
+
+  function ensureTransactionModalMounted() {
+    let container = document.getElementById('global-modals');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'global-modals';
+      document.body.appendChild(container);
+    }
+    container.innerHTML = renderTransactionModal();
+    bindModalEvents();
   }
 
   function updateModalTypeFields(type) {
@@ -509,34 +529,63 @@
     const groupCat = document.getElementById('group-category');
     const labelAccount = document.getElementById('label-account');
 
-    if (type === 'TRANSFER') {
-      groupTransfer.style.display = 'block';
-      groupCat.style.display = 'none';
-      labelAccount.textContent = 'გადამრიცხველი ანგარიში';
-    } else {
-      groupTransfer.style.display = 'none';
-      groupCat.style.display = 'block';
-      labelAccount.textContent = 'ანგარიში';
-    }
+    if (groupTransfer) groupTransfer.style.display = (type === 'TRANSFER') ? 'block' : 'none';
+    if (groupCat) groupCat.style.display = (type === 'TRANSFER') ? 'none' : 'block';
+    if (labelAccount) labelAccount.textContent = (type === 'TRANSFER') ? 'გადამრიცხველი ანგარიში' : 'ანგარიში';
   }
 
   function openTransactionModal(existingTx = null) {
+    const state = global.PFApp.state;
+    if (!state) return;
+
+    const activeAccounts = state.accounts ? state.accounts.filter(a => !a.isArchived) : [];
+    if (activeAccounts.length === 0) {
+      if (confirm('ოპერაციის დასამატებლად ჯერ საჭიროა საბანკო ან ნაღდი ანგარიშის შექმნა.\n\nგსურთ ანგარიშების გვერდზე გადასვლა?')) {
+        if (global.PFApp.Router) {
+          global.PFApp.Router.navigateTo('accounts');
+          setTimeout(() => {
+            if (global.PFApp.AccountsUI && typeof global.PFApp.AccountsUI.openNewModal === 'function') {
+              global.PFApp.AccountsUI.openNewModal();
+            }
+          }, 150);
+        }
+      }
+      return;
+    }
+
+    // მოდლის აწყობა და DOM-ში ჩასმა
+    ensureTransactionModalMounted();
+
     editingTxId = existingTx ? existingTx.id : null;
     const title = document.getElementById('modal-tx-title');
-    title.textContent = existingTx ? 'ოპერაციის რედაქტირება' : 'ახალი ოპერაცია';
+    if (title) {
+      title.textContent = existingTx ? 'ოპერაციის რედაქტირება' : 'ახალი ოპერაცია';
+    }
 
     const type = existingTx ? existingTx.type : 'EXPENSE';
-    document.getElementById('tx-id').value = existingTx ? existingTx.id : '';
-    document.getElementById('tx-type').value = type;
-    document.getElementById('tx-date').value = existingTx ? existingTx.date : Models.getLocalDateString();
-    document.getElementById('tx-amount').value = existingTx ? (existingTx.amount / 100).toFixed(2) : '';
-    document.getElementById('tx-account').value = existingTx ? existingTx.accountId : '';
-    document.getElementById('tx-to-account').value = existingTx && existingTx.toAccountId ? existingTx.toAccountId : '';
-    document.getElementById('tx-to-amount').value = existingTx && existingTx.toAmount ? (existingTx.toAmount / 100).toFixed(2) : '';
-    document.getElementById('tx-transfer-fee').value = existingTx && existingTx.transferFee ? (existingTx.transferFee / 100).toFixed(2) : '';
-    document.getElementById('tx-category').value = existingTx && existingTx.categoryId ? existingTx.categoryId : '';
-    document.getElementById('tx-description').value = existingTx ? (existingTx.description || '') : '';
-    document.getElementById('tx-bank-id').value = existingTx ? (existingTx.bankTxId || '') : '';
+    const txIdEl = document.getElementById('tx-id');
+    const txTypeEl = document.getElementById('tx-type');
+    const txDateEl = document.getElementById('tx-date');
+    const txAmountEl = document.getElementById('tx-amount');
+    const txAccountEl = document.getElementById('tx-account');
+    const txToAccountEl = document.getElementById('tx-to-account');
+    const txToAmountEl = document.getElementById('tx-to-amount');
+    const txTransferFeeEl = document.getElementById('tx-transfer-fee');
+    const txCategoryEl = document.getElementById('tx-category');
+    const txDescriptionEl = document.getElementById('tx-description');
+    const txBankIdEl = document.getElementById('tx-bank-id');
+
+    if (txIdEl) txIdEl.value = existingTx ? existingTx.id : '';
+    if (txTypeEl) txTypeEl.value = type;
+    if (txDateEl) txDateEl.value = existingTx ? existingTx.date : Models.getLocalDateString();
+    if (txAmountEl) txAmountEl.value = existingTx ? (existingTx.amount / 100).toFixed(2) : '';
+    if (txAccountEl) txAccountEl.value = existingTx ? existingTx.accountId : (activeAccounts[0]?.id || '');
+    if (txToAccountEl) txToAccountEl.value = existingTx && existingTx.toAccountId ? existingTx.toAccountId : (activeAccounts[1]?.id || '');
+    if (txToAmountEl) txToAmountEl.value = existingTx && existingTx.toAmount ? (existingTx.toAmount / 100).toFixed(2) : '';
+    if (txTransferFeeEl) txTransferFeeEl.value = existingTx && existingTx.transferFee ? (existingTx.transferFee / 100).toFixed(2) : '';
+    if (txCategoryEl) txCategoryEl.value = existingTx && existingTx.categoryId ? existingTx.categoryId : '';
+    if (txDescriptionEl) txDescriptionEl.value = existingTx ? (existingTx.description || '') : '';
+    if (txBankIdEl) txBankIdEl.value = existingTx ? (existingTx.bankTxId || '') : '';
 
     document.querySelectorAll('.tx-type-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.type === type);
@@ -544,6 +593,10 @@
 
     updateModalTypeFields(type);
     Components.openModal('modal-transaction');
+
+    setTimeout(() => {
+      document.getElementById('tx-amount')?.focus();
+    }, 80);
   }
 
   function updateTransactionsView() {
