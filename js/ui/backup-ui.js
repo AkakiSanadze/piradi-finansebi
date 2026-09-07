@@ -7,6 +7,8 @@
   const Components = global.PFApp.Components;
   const Models = global.PFApp.Models;
 
+  let documentClickBound = false;
+
   function renderSettings() {
     const state = global.PFApp.state;
     const container = document.getElementById('tab-settings');
@@ -153,6 +155,9 @@
           ${isDemo ? `
             <button class="btn btn-primary btn-sm" id="btn-switch-to-private">
               🚀 საკუთარი მონაცემებით დაწყება (ცარიელი პირადი სივრცე)
+            </button>
+            <button class="btn btn-danger btn-sm" id="btn-clear-demo-data">
+              ${Components.renderIcon('trash', 16)} დემო მონაცემების სრული წაშლა
             </button>
           ` : `
             <button class="btn btn-secondary btn-sm" id="btn-switch-to-demo">
@@ -341,41 +346,46 @@
       }
     });
 
-    // Delete Category
-    document.addEventListener('click', async (e) => {
-      const delCatBtn = e.target.closest('.btn-delete-cat');
-      if (delCatBtn) {
-        const id = delCatBtn.dataset.id;
-        const cat = state.categories.find(c => c.id === id);
-        if (!cat) return;
+    // Global document clicks (registered only once)
+    if (!documentClickBound) {
+      documentClickBound = true;
 
-        const usedCount = state.transactions.filter(t => t.categoryId === id).length;
-        if (usedCount > 0) {
-          if (confirm(`ეს კატეგორია გამოყენებულია ${usedCount} ოპერაციაში. გსურთ მისი დაარქივება ისტორიის შესანარჩუნებლად?`)) {
-            await state.deleteOrArchiveCategory(id, null);
-            Components.showToast('კატეგორია დაარქივდა');
-            renderSettings();
+      // Delete Category
+      document.addEventListener('click', async (e) => {
+        const delCatBtn = e.target.closest('.btn-delete-cat');
+        if (delCatBtn) {
+          const id = delCatBtn.dataset.id;
+          const cat = state.categories.find(c => c.id === id);
+          if (!cat) return;
+
+          const usedCount = state.transactions.filter(t => t.categoryId === id).length;
+          if (usedCount > 0) {
+            if (confirm(`ეს კატეგორია გამოყენებულია ${usedCount} ოპერაციაში. გსურთ მისი დაარქივება ისტორიის შესანარჩუნებლად?`)) {
+              await state.deleteOrArchiveCategory(id, null);
+              Components.showToast('კატეგორია დაარქივდა');
+              renderSettings();
+            }
+          } else {
+            if (confirm(`ნამდვილად გსურთ კატეგორიის "${cat.name}" წაშლა?`)) {
+              await state.deleteOrArchiveCategory(id, null);
+              Components.showToast('კატეგორია წაიშალა');
+              renderSettings();
+            }
           }
-        } else {
-          if (confirm(`ნამდვილად გსურთ კატეგორიის "${cat.name}" წაშლა?`)) {
-            await state.deleteOrArchiveCategory(id, null);
-            Components.showToast('კატეგორია წაიშალა');
+        }
+
+        // Delete Rule
+        const delRuleBtn = e.target.closest('.btn-delete-rule');
+        if (delRuleBtn) {
+          const id = delRuleBtn.dataset.id;
+          if (confirm('ნამდვილად გსურთ ამ წესის წაშლა?')) {
+            await state.deleteRule(id);
+            Components.showToast('წესი წაიშალა');
             renderSettings();
           }
         }
-      }
-
-      // Delete Rule
-      const delRuleBtn = e.target.closest('.btn-delete-rule');
-      if (delRuleBtn) {
-        const id = delRuleBtn.dataset.id;
-        if (confirm('ნამდვილად გსურთ ამ წესის წაშლა?')) {
-          await state.deleteRule(id);
-          Components.showToast('წესი წაიშალა');
-          renderSettings();
-        }
-      }
-    });
+      });
+    }
 
     // Rule Modal
     document.getElementById('btn-add-rule')?.addEventListener('click', () => {
@@ -400,19 +410,28 @@
       }
     });
 
-    // Switch to Private
+    // Switch to Private (Clear demo and switch)
     document.getElementById('btn-switch-to-private')?.addEventListener('click', async () => {
-      if (confirm('ნამდვილად გსურთ გადახვიდეთ პირად რეჟიმზე? დემო მონაცემები შეიცვლება თქვენი ცარიელი პირადი სივრცით.')) {
-        await state.setMode('private');
-        Components.showToast('გადახვედით პირად სამუშაო სივრცეში');
+      if (confirm('ნამდვილად გსურთ გადახვიდეთ პირად რეჟიმზე? დემო მონაცემები გასუფთავდება და დაიწყებთ სუფთა პირადი სივრცით.')) {
+        await state.clearDemoData();
+        Components.showToast('დემო მონაცემები გასუფთავდა და გადახვედით პირად სამუშაო სივრცეში');
         global.PFApp.Router.navigateTo('dashboard');
       }
     });
 
-    // Switch to Demo
+    // Clear Demo Data explicitly
+    document.getElementById('btn-clear-demo-data')?.addEventListener('click', async () => {
+      if (confirm('ნამდვილად გსურთ დემო მონაცემების სრული წაშლა და პირად სივრცეში გადასვლა?')) {
+        await state.clearDemoData();
+        Components.showToast('დემო მონაცემები სრულად წაიშალა');
+        global.PFApp.Router.navigateTo('dashboard');
+      }
+    });
+
+    // Switch to Demo (Load/Reset demo data)
     document.getElementById('btn-switch-to-demo')?.addEventListener('click', async () => {
       if (confirm('გსურთ დემო რეჟიმის ჩატვირთვა სატესტო მონაცემებით? (თქვენი პირადი მონაცემები შენახული დარჩება ცალკე).')) {
-        await state.setMode('demo');
+        await state.resetDemoData();
         Components.showToast('ჩაიტვირთა დემო რეჟიმი');
         global.PFApp.Router.navigateTo('dashboard');
       }

@@ -8,6 +8,7 @@
   const Components = global.PFApp.Components;
 
   let activeGoalForLog = null;
+  let documentClickBound = false;
 
   function renderGoals() {
     const state = global.PFApp.state;
@@ -233,38 +234,41 @@
     document.getElementById('btn-close-log-modal')?.addEventListener('click', () => Components.closeModal('modal-goal-log'));
     document.getElementById('btn-cancel-log')?.addEventListener('click', () => Components.closeModal('modal-goal-log'));
 
-    // შენატანი / გამოტანა
-    document.addEventListener('click', (e) => {
-      const depBtn = e.target.closest('.btn-goal-deposit');
-      if (depBtn) {
-        const id = depBtn.dataset.id;
-        openGoalLogModal(id, 'DEPOSIT');
-      }
-
-      const withBtn = e.target.closest('.btn-goal-withdraw');
-      if (withBtn) {
-        const id = withBtn.dataset.id;
-        openGoalLogModal(id, 'WITHDRAW');
-      }
-
-      const editBtn = e.target.closest('.btn-edit-goal');
-      if (editBtn) {
-        const id = editBtn.dataset.id;
-        const g = state.goals.find(item => item.id === id);
-        if (g) openGoalModal(g);
-      }
-
-      const delBtn = e.target.closest('.btn-delete-goal');
-      if (delBtn) {
-        const id = delBtn.dataset.id;
-        if (confirm('ნამდვილად გსურთ ამ მიზნის წაშლა?')) {
-          state.deleteGoal(id).then(() => {
-            Components.showToast('მიზანი წაიშალა');
-            renderGoals();
-          });
+    // შენატანი / გამოტანა (registered once)
+    if (!documentClickBound) {
+      documentClickBound = true;
+      document.addEventListener('click', (e) => {
+        const depBtn = e.target.closest('.btn-goal-deposit');
+        if (depBtn) {
+          const id = depBtn.dataset.id;
+          openGoalLogModal(id, 'DEPOSIT');
         }
-      }
-    });
+
+        const withBtn = e.target.closest('.btn-goal-withdraw');
+        if (withBtn) {
+          const id = withBtn.dataset.id;
+          openGoalLogModal(id, 'WITHDRAW');
+        }
+
+        const editBtn = e.target.closest('.btn-edit-goal');
+        if (editBtn) {
+          const id = editBtn.dataset.id;
+          const g = state.goals.find(item => item.id === id);
+          if (g) openGoalModal(g);
+        }
+
+        const delBtn = e.target.closest('.btn-delete-goal');
+        if (delBtn) {
+          const id = delBtn.dataset.id;
+          if (confirm('ნამდვილად გსურთ ამ მიზნის წაშლა?')) {
+            state.deleteGoal(id).then(() => {
+              Components.showToast('მიზანი წაიშალა');
+              renderGoals();
+            });
+          }
+        }
+      });
+    }
 
     // მიზნის შენახვა
     document.getElementById('form-goal')?.addEventListener('submit', async (e) => {

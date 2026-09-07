@@ -9,6 +9,7 @@
   const Models = global.PFApp.Models;
 
   let selectedMonth = '';
+  let documentClickBound = false;
 
   function initCurrentMonth() {
     if (!selectedMonth) {
@@ -226,26 +227,29 @@
     document.getElementById('btn-close-budget-modal')?.addEventListener('click', () => Components.closeModal('modal-budget'));
     document.getElementById('btn-cancel-budget')?.addEventListener('click', () => Components.closeModal('modal-budget'));
 
-    // რედაქტირება და წაშლა
-    document.addEventListener('click', (e) => {
-      const editBtn = e.target.closest('.btn-edit-budget');
-      if (editBtn) {
-        const id = editBtn.dataset.id;
-        const b = state.budgets.find(item => item.id === id);
-        if (b) openBudgetModal(b);
-      }
-
-      const delBtn = e.target.closest('.btn-delete-budget');
-      if (delBtn) {
-        const id = delBtn.dataset.id;
-        if (confirm('ნამდვილად გსურთ ბიუჯეტის წაშლა?')) {
-          state.deleteBudget(id).then(() => {
-            Components.showToast('ბიუჯეტი წაიშალა');
-            renderBudgets();
-          });
+    // რედაქტირება და წაშლა (registered once)
+    if (!documentClickBound) {
+      documentClickBound = true;
+      document.addEventListener('click', (e) => {
+        const editBtn = e.target.closest('.btn-edit-budget');
+        if (editBtn) {
+          const id = editBtn.dataset.id;
+          const b = state.budgets.find(item => item.id === id);
+          if (b) openBudgetModal(b);
         }
-      }
-    });
+
+        const delBtn = e.target.closest('.btn-delete-budget');
+        if (delBtn) {
+          const id = delBtn.dataset.id;
+          if (confirm('ნამდვილად გსურთ ბიუჯეტის წაშლა?')) {
+            state.deleteBudget(id).then(() => {
+              Components.showToast('ბიუჯეტი წაიშალა');
+              renderBudgets();
+            });
+          }
+        }
+      });
+    }
 
     // ფორმის გაგზავნა
     document.getElementById('form-budget')?.addEventListener('submit', async (e) => {

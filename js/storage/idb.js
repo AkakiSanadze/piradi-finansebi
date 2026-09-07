@@ -271,6 +271,47 @@
     }
 
     /**
+     * დემო ბაზის სრული გასუფთავება (PrivateFinanceDB_demo)
+     */
+    async clearDemoDatabase() {
+      if (this.isFallback && this.fallbackEngine) {
+        return this.fallbackEngine.clearDemoDatabase();
+      }
+      const idbFactory = typeof window !== 'undefined' ? window.indexedDB : (typeof indexedDB !== 'undefined' ? indexedDB : null);
+      if (!idbFactory) {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem('pf_demo_data');
+        }
+        return true;
+      }
+      return new Promise((resolve) => {
+        const req = idbFactory.open('PrivateFinanceDB_demo', DB_VERSION);
+        req.onsuccess = (e) => {
+          const db = e.target.result;
+          const storeNames = Array.from(db.objectStoreNames);
+          if (storeNames.length === 0) {
+            db.close();
+            resolve(true);
+            return;
+          }
+          const tx = db.transaction(storeNames, 'readwrite');
+          for (const s of storeNames) {
+            tx.objectStore(s).clear();
+          }
+          tx.oncomplete = () => {
+            db.close();
+            resolve(true);
+          };
+          tx.onerror = () => {
+            db.close();
+            resolve(false);
+          };
+        };
+        req.onerror = () => resolve(false);
+      });
+    }
+
+    /**
      * სრული მონაცემების ექსპორტი JSON ფორმატში
      */
     async exportAll() {

@@ -139,7 +139,7 @@
 
     // Switch to private mode button
     document.getElementById('btn-switch-to-private-from-import')?.addEventListener('click', async () => {
-      await state.setMode('private');
+      await state.clearDemoData();
       Components.showToast('გადახვედით პირად სამუშაო სივრცეში');
       renderImport();
     });

@@ -56,12 +56,30 @@
      * ინიციალიზაცია
      */
     async init() {
-      // ვამოწმებთ, აქვს თუ არა მომხმარებელს უკვე პირადი მონაცემები
+      let activeMode = null;
+      let isDemoCleared = false;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          activeMode = localStorage.getItem('pf_active_mode');
+          isDemoCleared = localStorage.getItem('pf_demo_cleared') === 'true';
+        }
+      } catch (e) {}
+
+      // თუ მომხმარებელმა აირჩია პირადი რეჟიმი ან დემო გაასუფთავა, ვხსნით პირადში
+      if (activeMode === 'private' || isDemoCleared) {
+        await this.setMode('private');
+        return;
+      }
+
+      // თუ აშკარად არჩეულია დემო
+      if (activeMode === 'demo') {
+        await this.setMode('demo');
+        return;
+      }
+
+      // პირველი ვიზიტი: ვამოწმებთ, აქვს თუ არა მომხმარებელს უკვე პირადი მონაცემები
       const StorageClass = this.storage.constructor;
       const hasPrivate = await StorageClass.hasPrivateData();
-
-      // თუ პირადი მონაცემები არსებობს, ავტომატურად ვხსნით პირად რეჟიმში
-      // თუ არა - ვხსნით დემო რეჟიმში
       const preferredMode = hasPrivate ? 'private' : 'demo';
       await this.setMode(preferredMode);
     }
@@ -69,18 +87,36 @@
     /**
      * რეჟიმის შეცვლა ('private' ან 'demo')
      */
-    async setMode(mode) {
+    async setMode(mode, options = {}) {
       this.mode = mode;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('pf_active_mode', mode);
+        }
+      } catch (e) {}
+
       await this.storage.init(mode);
 
-      // თუ დემოა და ცარიელია, ჩავტვირთოთ დემო მონაცემები
+      // თუ დემოა და ცარიელია, ჩავტვირთოთ დემო მონაცემები (თუ დემო შეგნებულად არ გაუსუფთავებია)
       if (mode === 'demo') {
+        let isDemoCleared = false;
+        try {
+          if (typeof localStorage !== 'undefined') {
+            isDemoCleared = localStorage.getItem('pf_demo_cleared') === 'true';
+          }
+        } catch (e) {}
+
         const existingAccounts = await this.storage.getAll('accounts');
-        if (existingAccounts.length === 0) {
+        if (existingAccounts.length === 0 && (!isDemoCleared || options.forceSeed)) {
           const DemoModule = (global.PFApp && global.PFApp.Demo) || (typeof require !== 'undefined' ? require('../demo/demo-data.js') : null);
           if (DemoModule) {
             const demoData = DemoModule.getDemoData();
             await this.storage.importAll(demoData);
+            try {
+              if (typeof localStorage !== 'undefined') {
+                localStorage.removeItem('pf_demo_cleared');
+              }
+            } catch (e) {}
           }
         }
       } else if (mode === 'private') {
@@ -497,10 +533,57 @@
     }
 
     /**
+     * დემო მონაცემების სრული გასუფთავება და პირად სივრცეში გადასვლა
+     */
+    async clearDemoData() {
+      if (typeof this.storage.clearDemoDatabase === 'function') {
+        await this.storage.clearDemoDatabase();
+      }
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('pf_demo_cleared', 'true');
+          localStorage.setItem('pf_active_mode', 'private');
+        }
+      } catch (e) {}
+
+      await this.setMode('private');
+      this.notify({ type: 'DEMO_CLEARED' });
+    }
+
+    /**
+     * დემო მონაცემების თავიდან ჩატვირთვა / გადატვირთვა
+     */
+    async resetDemoData() {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem('pf_demo_cleared');
+          localStorage.setItem('pf_active_mode', 'demo');
+        }
+      } catch (e) {}
+
+      await this.setMode('demo', { forceSeed: true });
+      this.notify({ type: 'DEMO_RESET' });
+    }
+
+    /**
      * მიმდინარე მონაცემების სრული წაშლა
      */
     async clearAllData() {
       await this.storage.clearAllData();
+      if (this.mode === 'private') {
+        await this.storage.putBatch('categories', DEFAULT_CATEGORIES);
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('pf_active_mode', 'private');
+          }
+        } catch (e) {}
+      } else if (this.mode === 'demo') {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('pf_demo_cleared', 'true');
+          }
+        } catch (e) {}
+      }
       await this.loadAll();
       this.notify({ type: 'ALL_DATA_CLEARED' });
     }

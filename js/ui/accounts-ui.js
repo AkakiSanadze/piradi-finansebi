@@ -8,6 +8,8 @@
   const Components = global.PFApp.Components;
   const Models = global.PFApp.Models;
 
+  let documentClickBound = false;
+
   function renderAccounts() {
     const state = global.PFApp.state;
     const container = document.getElementById('tab-accounts');
@@ -218,27 +220,33 @@
     document.getElementById('btn-close-acc-modal')?.addEventListener('click', () => Components.closeModal('modal-account'));
     document.getElementById('btn-cancel-acc')?.addEventListener('click', () => Components.closeModal('modal-account'));
 
-    // Edit Account
-    document.addEventListener('click', (e) => {
-      const editBtn = e.target.closest('.btn-edit-account');
-      if (editBtn) {
-        const id = editBtn.dataset.id;
-        const acc = state.accounts.find(a => a.id === id);
-        if (acc) {
-          openAccountModal(acc);
+    // Edit & Archive delegated clicks (registered once)
+    if (!documentClickBound) {
+      documentClickBound = true;
+      document.addEventListener('click', (e) => {
+        const editBtn = e.target.closest('.btn-edit-account');
+        if (editBtn) {
+          const id = editBtn.dataset.id;
+          const acc = state.accounts.find(a => a.id === id);
+          if (acc) {
+            openAccountModal(acc);
+          }
         }
-      }
 
-      const archiveBtn = e.target.closest('.btn-archive-account');
-      if (archiveBtn) {
-        const id = archiveBtn.dataset.id;
-        const currentArchived = archiveBtn.dataset.archived === 'true';
-        state.archiveAccount(id, !currentArchived).then(() => {
-          Components.showToast(currentArchived ? 'ანგარიში გააქტიურდა' : 'ანგარიში დაარქივდა');
-          renderAccounts();
-        });
-      }
-    });
+        const archiveBtn = e.target.closest('.btn-archive-account');
+        if (archiveBtn) {
+          const id = archiveBtn.dataset.id;
+          const currentArchived = archiveBtn.dataset.archived === 'true';
+          if (!currentArchived) {
+            if (!confirm('ნამდვილად გსურთ ამ ანგარიშის დაარქივება?')) return;
+          }
+          state.archiveAccount(id, !currentArchived).then(() => {
+            Components.showToast(currentArchived ? 'ანგარიში გააქტიურდა' : 'ანგარიში დაარქივდა');
+            renderAccounts();
+          });
+        }
+      });
+    }
 
     // Form Submit
     document.getElementById('form-account')?.addEventListener('submit', async (e) => {

@@ -19,6 +19,7 @@
 
   let selectedTxIds = new Set();
   let editingTxId = null;
+  let documentListenersBound = false;
 
   function renderTransactions() {
     const state = global.PFApp.state;
@@ -311,7 +312,7 @@
               <!-- Description -->
               <div class="form-group">
                 <label class="form-label">აღწერა / დანიშნულება</label>
-                <input type="text" id="tx-description" class="form-input" placeholder="მაგ: სასურსათო მაღაზია, ხელფასი...">
+                <textarea id="tx-description" class="form-input" rows="2" placeholder="მაგ: სასურსათო მაღაზია, ხელფასი..." style="resize: vertical;"></textarea>
               </div>
 
               <!-- Bank Tx ID (Optional) -->
@@ -361,18 +362,46 @@
       openTransactionModal();
     });
 
-    // მონიშვნა ჩექბოქსებით
-    document.addEventListener('change', (e) => {
-      if (e.target.classList.contains('tx-select-checkbox')) {
-        const id = e.target.dataset.id;
-        if (e.target.checked) {
-          selectedTxIds.add(id);
-        } else {
-          selectedTxIds.delete(id);
+    // Global document listeners (registered once)
+    if (!documentListenersBound) {
+      documentListenersBound = true;
+
+      // მონიშვნა ჩექბოქსებით
+      document.addEventListener('change', (e) => {
+        if (e.target.classList.contains('tx-select-checkbox')) {
+          const id = e.target.dataset.id;
+          if (e.target.checked) {
+            selectedTxIds.add(id);
+          } else {
+            selectedTxIds.delete(id);
+          }
+          updateBatchBar();
         }
-        updateBatchBar();
-      }
-    });
+      });
+
+      // Edit & Delete Transaction
+      document.addEventListener('click', (e) => {
+        const editBtn = e.target.closest('.btn-edit-tx');
+        if (editBtn) {
+          const id = editBtn.dataset.id;
+          const tx = state.transactions.find(t => t.id === id);
+          if (tx) {
+            openTransactionModal(tx);
+          }
+        }
+
+        const delBtn = e.target.closest('.btn-delete-tx');
+        if (delBtn) {
+          const id = delBtn.dataset.id;
+          if (confirm('ნამდვილად გსურთ ამ ოპერაციის წაშლა?')) {
+            state.deleteTransaction(id).then(() => {
+              Components.showToast('ოპერაცია წაიშალა');
+              updateTransactionsView();
+            });
+          }
+        }
+      });
+    }
 
     // Batch Apply
     document.getElementById('btn-batch-apply')?.addEventListener('click', async () => {
@@ -417,37 +446,16 @@
       const fromAcc = state.accounts.find(a => a.id === fromAccId);
       const toAcc = state.accounts.find(a => a.id === toAccId);
       const crossRow = document.getElementById('row-cross-currency');
-      if (fromAcc && toAcc && fromAcc.currency !== toAcc.currency) {
-        crossRow.style.display = 'grid';
-      } else {
-        crossRow.style.display = 'none';
+      if (crossRow) {
+        if (fromAcc && toAcc && fromAcc.currency !== toAcc.currency) {
+          crossRow.style.display = 'grid';
+        } else {
+          crossRow.style.display = 'none';
+        }
       }
     };
     document.getElementById('tx-account')?.addEventListener('change', checkCrossCurrency);
     document.getElementById('tx-to-account')?.addEventListener('change', checkCrossCurrency);
-
-    // Edit Transaction
-    document.addEventListener('click', (e) => {
-      const editBtn = e.target.closest('.btn-edit-tx');
-      if (editBtn) {
-        const id = editBtn.dataset.id;
-        const tx = state.transactions.find(t => t.id === id);
-        if (tx) {
-          openTransactionModal(tx);
-        }
-      }
-
-      const delBtn = e.target.closest('.btn-delete-tx');
-      if (delBtn) {
-        const id = delBtn.dataset.id;
-        if (confirm('ნამდვილად გსურთ ამ ოპერაციის წაშლა?')) {
-          state.deleteTransaction(id).then(() => {
-            Components.showToast('ოპერაცია წაიშალა');
-            updateTransactionsView();
-          });
-        }
-      }
-    });
 
     // Save Transaction Form Submit
     document.getElementById('form-transaction')?.addEventListener('submit', async (e) => {

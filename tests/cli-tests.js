@@ -17,6 +17,16 @@ const AutoCategorizer = require('../js/import/auto-categorizer.js');
 const MemoryStorageEngine = require('../js/storage/memory-fallback.js');
 const DemoData = require('../js/demo/demo-data.js');
 
+if (typeof global.localStorage === 'undefined') {
+  const store = new Map();
+  global.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+    clear: () => store.clear()
+  };
+}
+
 let passCount = 0;
 let failCount = 0;
 
@@ -397,6 +407,68 @@ async function runAllTests() {
     assert.strictEqual(state.mode, 'private');
     // პირად რეჟიმში დემო ანგარიშები არ უნდა იყოს!
     assert.strictEqual(state.accounts.length, 0);
+  });
+
+  await asyncTest('დემო მონაცემების სრული გასუფთავება (clearDemoData) და პირადი რეჟიმის შენარჩუნება', async () => {
+    localStorage.clear();
+    const storage = new MemoryStorageEngine('demo_clear_test_');
+    const state = new State.AppState(storage);
+    
+    // ჩავტვირთოთ დემო
+    await state.setMode('demo');
+    assert.strictEqual(state.mode, 'demo');
+    assert(state.accounts.length > 0);
+
+    // გავასუფთაოთ დემო მონაცემები
+    await state.clearDemoData();
+    assert.strictEqual(state.mode, 'private');
+    assert.strictEqual(state.accounts.length, 0);
+    assert.strictEqual(localStorage.getItem('pf_demo_cleared'), 'true');
+    assert.strictEqual(localStorage.getItem('pf_active_mode'), 'private');
+
+    // გვერდის გადატვირთვის სიმულაცია (init) - არ უნდა გააცოცხლოს დემო!
+    const newState = new State.AppState(storage);
+    await newState.init();
+    assert.strictEqual(newState.mode, 'private');
+    assert.strictEqual(newState.accounts.length, 0);
+    assert(newState.categories.length > 0, 'პირად რეჟიმში უნდა იყოს ნაგულისხმევი კატეგორიები');
+  });
+
+  await asyncTest('ყველა მონაცემის წაშლა (clearAllData) პირად რეჟიმში არ აბრუნებს დემოს', async () => {
+    localStorage.setItem('pf_active_mode', 'private');
+    const storage = new MemoryStorageEngine('wipe_test_');
+    const state = new State.AppState(storage);
+    await state.init();
+    assert.strictEqual(state.mode, 'private');
+
+    // შევქმნათ ანგარიში
+    await state.saveAccount({ name: 'ჩემი ანგარიში', bank: 'BOG', currency: 'GEL', initialBalance: 500 });
+    assert.strictEqual(state.accounts.length, 1);
+
+    // წავშალოთ ყველა მონაცემი
+    await state.clearAllData();
+    assert.strictEqual(state.accounts.length, 0);
+    assert.strictEqual(state.mode, 'private');
+
+    // ხელახალი ინიციალიზაცია (refresh)
+    const refreshedState = new State.AppState(storage);
+    await refreshedState.init();
+    assert.strictEqual(refreshedState.mode, 'private');
+    assert.strictEqual(refreshedState.accounts.length, 0);
+  });
+
+  await asyncTest('დემოს ხელახალი ჩატვირთვა (resetDemoData)', async () => {
+    const storage = new MemoryStorageEngine('reset_demo_test_');
+    const state = new State.AppState(storage);
+    await state.clearDemoData();
+    assert.strictEqual(state.mode, 'private');
+
+    // მომხმარებელი ირჩევს დემოს ხელახლა ჩატვირთვას
+    await state.resetDemoData();
+    assert.strictEqual(state.mode, 'demo');
+    assert(state.accounts.length >= 3);
+    assert.strictEqual(localStorage.getItem('pf_active_mode'), 'demo');
+    assert.strictEqual(localStorage.getItem('pf_demo_cleared'), null);
   });
 
   console.log(`\n========================================`);

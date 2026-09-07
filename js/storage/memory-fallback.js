@@ -120,6 +120,22 @@
       return true;
     }
 
+    async clearAllData() {
+      return this.clearAll();
+    }
+
+    async clearDemoDatabase() {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem('pf_demo_data');
+        }
+      } catch (e) {}
+      if (this.prefix === 'pf_demo_') {
+        return this.clearAll();
+      }
+      return true;
+    }
+
     async exportAll() {
       return JSON.parse(JSON.stringify(this.memory));
     }

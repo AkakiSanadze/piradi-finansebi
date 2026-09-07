@@ -42,10 +42,10 @@
     updateDemoBanner();
 
     document.getElementById('btn-switch-to-own-data')?.addEventListener('click', async () => {
-      if (confirm('გსურთ გადახვიდეთ პირად რეჟიმზე? დემო მონაცემები შეიცვლება თქვენი ცარიელი პირადი სამუშაო სივრცით.')) {
-        await appState.setMode('private');
+      if (confirm('გსურთ გადახვიდეთ პირად რეჟიმზე? დემო მონაცემები გასუფთავდება და დაიწყებთ სუფთა პირადი სივრცით.')) {
+        await appState.clearDemoData();
         updateDemoBanner();
-        Components.showToast('გადახვედით პირად სივრცეში');
+        Components.showToast('დემო მონაცემები გასუფთავდა და გადახვედით პირად სივრცეში');
         Router.navigateTo('dashboard');
       }
     });
