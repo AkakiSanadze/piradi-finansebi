@@ -526,32 +526,27 @@ async function runAllTests() {
       assert(cat.textColor, `კატეგორიას "${name}" უნდა ჰქონდეს textColor`);
     }
 
-    // შევამოწმოთ ავტო-კატეგორიზაციის წესები
+    // შევამოწმოთ, რომ ნაგულისხმევი წესები ცარიელია (მომხმარებლის მოთხოვნით)
+    assert.strictEqual(state.rules.length, 0, 'ავტო-კატეგორიზაციის წესები საწყისად უნდა იყოს ცარიელი');
+
+    // შევამოწმოთ მომხმარებლის მიერ წესის ხელით დამატება და მუშაობა
     const AutoCategorizer = require('../js/import/auto-categorizer.js');
+    const salaryCat = state.categories.find(c => c.name === 'ხელფასი') || state.categories[0];
+    const newRule = await state.saveRule({ keyword: 'ჩარიცხვა ბონუსი', categoryId: salaryCat.id });
+    assert(newRule.id, 'წესს უნდა მიენიჭოს ID');
+    assert.strictEqual(state.rules.length, 1);
+
     const txs = [
-      { id: 't1', description: 'სუპერმარკეტი ნიკორა' },
-      { id: 't2', description: 'კლინიკა ევექსი' },
-      { id: 't3', description: 'სააფთიაქო ქსელი PSP' },
-      { id: 't4', description: 'გადახდა USA2GEORGIA ამანათი' },
-      { id: 't5', description: 'თელასი ელექტროენერგია' },
-      { id: 't6', description: 'მაგთიკომი მობილური' },
-      { id: 't7', description: 'თბილისის პარკინგი' },
-      { id: 't8', description: 'საპაკეტო მომსახურების საკომისიო' },
-      { id: 't9', description: 'მაღაზია ზუმერი ტელეფონი' }
+      { id: 't1', description: 'ჩარიცხვა ბონუსი კომპანიიდან' },
+      { id: 't2', description: 'სხვა უცნობი ხარჯი' }
     ];
-
     const categorized = AutoCategorizer.applyRulesToTransactions(txs, state.rules);
-    const catMap = new Map(state.categories.map(c => [c.id, c.name]));
+    assert.strictEqual(categorized[0].categoryId, salaryCat.id);
+    assert.strictEqual(categorized[1].categoryId, undefined);
 
-    assert.strictEqual(catMap.get(categorized[0].categoryId), 'სურსათი');
-    assert.strictEqual(catMap.get(categorized[1].categoryId), 'სამედიცინო');
-    assert.strictEqual(catMap.get(categorized[2].categoryId), 'აფთიაქი');
-    assert.strictEqual(catMap.get(categorized[3].categoryId), 'უცხოეთიდან ჩამოტანა');
-    assert.strictEqual(catMap.get(categorized[4].categoryId), 'კომუნალური');
-    assert.strictEqual(catMap.get(categorized[5].categoryId), 'მობილური');
-    assert.strictEqual(catMap.get(categorized[6].categoryId), 'პარკინგი');
-    assert.strictEqual(catMap.get(categorized[7].categoryId), 'საპაკეტო ტარიფი (ბანკი)');
-    assert.strictEqual(catMap.get(categorized[8].categoryId), 'ტექნიკა');
+    // შევამოწმოთ წესების სრული გასუფთავება (clearAllRules)
+    await state.clearAllRules();
+    assert.strictEqual(state.rules.length, 0, 'clearAllRules-ის შემდეგ წესების სია უნდა იყოს 0');
   });
 
   await asyncTest('ძველი კატეგორიების ავტომატური მიგრაცია და განახლება', async () => {

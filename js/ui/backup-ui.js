@@ -121,14 +121,21 @@
       <div class="card">
         <div class="card-header">
           <h2 class="card-title">ავტო-კატეგორიზაციის წესები (${rules.length})</h2>
-          <button class="btn btn-primary btn-sm" id="btn-add-rule">
-            ${Components.renderIcon('plus', 16)} ახალი წესი
-          </button>
+          <div style="display: flex; gap: 8px;">
+            ${rules.length > 0 ? `
+              <button class="btn btn-secondary btn-sm" id="btn-clear-all-rules" style="color: var(--color-expense);">
+                ${Components.renderIcon('trash', 14)} წესების გასუფთავება
+              </button>
+            ` : ''}
+            <button class="btn btn-primary btn-sm" id="btn-add-rule">
+              ${Components.renderIcon('plus', 16)} ახალი წესი
+            </button>
+          </div>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 8px;">
           ${rules.length === 0 ? `
-            <div style="text-align: center; color: var(--text-muted); padding: 16px;">წესები არ არის დამატებული</div>
+            <div style="text-align: center; color: var(--text-muted); padding: 16px;">ავტო-კატეგორიზაციის წესები არ არის დამატებული. ახალი წესის შესაქმნელად გამოიყენეთ ღილაკი "ახალი წესი".</div>
           ` : rules.map(r => {
             const cat = state.categories.find(c => c.id === r.categoryId) || { name: 'უცნობი', color: '#64748b' };
             return `
@@ -403,6 +410,15 @@
         }
       });
     }
+
+    // Clear All Rules
+    document.getElementById('btn-clear-all-rules')?.addEventListener('click', async () => {
+      if (confirm('ნამდვილად გსურთ ყველა ავტო-კატეგორიზაციის წესის წაშლა?')) {
+        await state.clearAllRules();
+        Components.showToast('ყველა წესი წარმატებით წაიშალა');
+        renderSettings();
+      }
+    });
 
     // Rule Modal
     document.getElementById('btn-add-rule')?.addEventListener('click', () => {

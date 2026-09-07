@@ -296,21 +296,8 @@
       }
     ];
 
-    // ავტოკატეგორიზაციის წესები
-    const rules = [
-      { id: 'rule_1', keyword: 'ნიკორა', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-      { id: 'rule_2', keyword: 'აგროჰაბი', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-      { id: 'rule_3', keyword: 'ორი ნაბიჯი', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-      { id: 'rule_4', keyword: 'psp', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
-      { id: 'rule_5', keyword: 'ავერსი', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
-      { id: 'rule_6', keyword: 'თელასი', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
-      { id: 'rule_7', keyword: 'მაგთი', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
-      { id: 'rule_8', keyword: 'gulf', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-      { id: 'rule_9', keyword: 'socar', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-      { id: 'rule_10', keyword: 'wolt', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-      { id: 'rule_11', keyword: 'glovo', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-      { id: 'rule_12', keyword: 'ხელფას', categoryId: 'cat_inc_salary', matchType: 'CONTAINS' }
-    ];
+    // ავტოკატეგორიზაციის წესები (ცარიელია მომხმარებლის მოთხოვნით)
+    const rules = [];
 
     return {
       accounts,

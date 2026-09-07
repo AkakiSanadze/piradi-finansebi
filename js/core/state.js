@@ -31,90 +31,8 @@
     { id: 'cat_exp_renovation', name: 'რემონტი', type: 'EXPENSE', color: '#473822', bgColor: '#473822', textColor: '#dedcd8', icon: 'tool', isArchived: false }
   ];
 
-  // ნაგულისხმევი ავტო-კატეგორიზაციის წესები
-  const DEFAULT_RULES = [
-    { id: 'rule_def_groceries_1', keyword: 'ნიკორა', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-    { id: 'rule_def_groceries_2', keyword: 'აგროჰაბი', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-    { id: 'rule_def_groceries_3', keyword: 'კარფურ', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-    { id: 'rule_def_groceries_4', keyword: 'ორი ნაბიჯი', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-    { id: 'rule_def_groceries_5', keyword: 'სპარ', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-    { id: 'rule_def_groceries_6', keyword: 'ფრესკო', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-    { id: 'rule_def_groceries_7', keyword: 'spar', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-    { id: 'rule_def_groceries_8', keyword: 'carrefour', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-    { id: 'rule_def_groceries_9', keyword: 'goodwill', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-    { id: 'rule_def_groceries_10', keyword: 'გუდვილ', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-    { id: 'rule_def_groceries_11', keyword: 'მადაგონ', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-    { id: 'rule_def_med_1', keyword: 'კლინიკა', categoryId: 'cat_exp_medical', matchType: 'CONTAINS' },
-    { id: 'rule_def_med_2', keyword: 'ევექსი', categoryId: 'cat_exp_medical', matchType: 'CONTAINS' },
-    { id: 'rule_def_med_3', keyword: 'თოდუა', categoryId: 'cat_exp_medical', matchType: 'CONTAINS' },
-    { id: 'rule_def_med_4', keyword: 'evex', categoryId: 'cat_exp_medical', matchType: 'CONTAINS' },
-    { id: 'rule_def_med_5', keyword: 'სტომატოლოგ', categoryId: 'cat_exp_medical', matchType: 'CONTAINS' },
-    { id: 'rule_def_pharm_1', keyword: 'psp', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
-    { id: 'rule_def_pharm_2', keyword: 'პსპ', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
-    { id: 'rule_def_pharm_3', keyword: 'ავერსი', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
-    { id: 'rule_def_pharm_4', keyword: 'aversi', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
-    { id: 'rule_def_pharm_5', keyword: 'ფარმადეპო', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
-    { id: 'rule_def_pharm_6', keyword: 'pharmadepo', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
-    { id: 'rule_def_pharm_7', keyword: 'gpc', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
-    { id: 'rule_def_pharm_8', keyword: 'ჯპს', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
-    { id: 'rule_def_ship_1', keyword: 'usa2georgia', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
-    { id: 'rule_def_ship_2', keyword: 'camex', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
-    { id: 'rule_def_ship_3', keyword: 'inex', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
-    { id: 'rule_def_ship_4', keyword: 'kiwi post', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
-    { id: 'rule_def_ship_5', keyword: 'space cargo', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
-    { id: 'rule_def_ship_6', keyword: 'barami', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
-    { id: 'rule_def_ship_7', keyword: 'maleo', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
-    { id: 'rule_def_ship_8', keyword: 'ამანათ', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
-    { id: 'rule_def_veg_1', keyword: 'ხილ-ბოსტან', categoryId: 'cat_exp_veg', matchType: 'CONTAINS' },
-    { id: 'rule_def_veg_2', keyword: 'ბოსტნეულ', categoryId: 'cat_exp_veg', matchType: 'CONTAINS' },
-    { id: 'rule_def_util_1', keyword: 'თელასი', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
-    { id: 'rule_def_util_2', keyword: 'თელმიკო', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
-    { id: 'rule_def_util_3', keyword: 'ენერგი', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
-    { id: 'rule_def_util_4', keyword: 'energo-pro', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
-    { id: 'rule_def_util_5', keyword: 'gwp', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
-    { id: 'rule_def_util_6', keyword: 'წყალკანალ', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
-    { id: 'rule_def_mob_1', keyword: 'მაგთი', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
-    { id: 'rule_def_mob_2', keyword: 'magti', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
-    { id: 'rule_def_mob_3', keyword: 'სილქნეტ', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
-    { id: 'rule_def_mob_4', keyword: 'silknet', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
-    { id: 'rule_def_mob_5', keyword: 'cellfie', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
-    { id: 'rule_def_mob_6', keyword: 'სელფი', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
-    { id: 'rule_def_house_1', keyword: 'გორგია', categoryId: 'cat_exp_household', matchType: 'CONTAINS' },
-    { id: 'rule_def_house_2', keyword: 'gorgia', categoryId: 'cat_exp_household', matchType: 'CONTAINS' },
-    { id: 'rule_def_house_3', keyword: 'დომინო', categoryId: 'cat_exp_household', matchType: 'CONTAINS' },
-    { id: 'rule_def_house_4', keyword: 'domino', categoryId: 'cat_exp_household', matchType: 'CONTAINS' },
-    { id: 'rule_def_house_5', keyword: 'jysk', categoryId: 'cat_exp_household', matchType: 'CONTAINS' },
-    { id: 'rule_def_house_6', keyword: 'zarahome', categoryId: 'cat_exp_household', matchType: 'CONTAINS' },
-    { id: 'rule_def_park_1', keyword: 'პარკინგ', categoryId: 'cat_exp_parking', matchType: 'CONTAINS' },
-    { id: 'rule_def_park_2', keyword: 'parking', categoryId: 'cat_exp_parking', matchType: 'CONTAINS' },
-    { id: 'rule_def_trans_1', keyword: 'სატრანსპორტო', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-    { id: 'rule_def_trans_2', keyword: 'bolt', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-    { id: 'rule_def_trans_3', keyword: 'yandex', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-    { id: 'rule_def_trans_4', keyword: 'მეტრო', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-    { id: 'rule_def_trans_5', keyword: 'ავტობუსი', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-    { id: 'rule_def_trans_6', keyword: 'socar', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-    { id: 'rule_def_trans_7', keyword: 'gulf', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-    { id: 'rule_def_trans_8', keyword: 'wissol', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-    { id: 'rule_def_trans_9', keyword: 'ვისოლ', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-    { id: 'rule_def_trans_10', keyword: 'რომპეტროლ', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-    { id: 'rule_def_fee_1', keyword: 'საპაკეტო', categoryId: 'cat_exp_bank_fee', matchType: 'CONTAINS' },
-    { id: 'rule_def_fee_2', keyword: 'საკომისიო', categoryId: 'cat_exp_bank_fee', matchType: 'CONTAINS' },
-    { id: 'rule_def_fee_3', keyword: 'მომსახურების საკომისიო', categoryId: 'cat_exp_bank_fee', matchType: 'CONTAINS' },
-    { id: 'rule_def_fee_4', keyword: 'ყოველთვიური საკომისიო', categoryId: 'cat_exp_bank_fee', matchType: 'CONTAINS' },
-    { id: 'rule_def_fee_5', keyword: 'sms მომსახურება', categoryId: 'cat_exp_bank_fee', matchType: 'CONTAINS' },
-    { id: 'rule_def_fee_6', keyword: 'sms service', categoryId: 'cat_exp_bank_fee', matchType: 'CONTAINS' },
-    { id: 'rule_def_tech_1', keyword: 'ალტა', categoryId: 'cat_exp_tech', matchType: 'CONTAINS' },
-    { id: 'rule_def_tech_2', keyword: 'alta', categoryId: 'cat_exp_tech', matchType: 'CONTAINS' },
-    { id: 'rule_def_tech_3', keyword: 'ზუმერ', categoryId: 'cat_exp_tech', matchType: 'CONTAINS' },
-    { id: 'rule_def_tech_4', keyword: 'zoommer', categoryId: 'cat_exp_tech', matchType: 'CONTAINS' },
-    { id: 'rule_def_tech_5', keyword: 'ელიტ ელექტრონიქს', categoryId: 'cat_exp_tech', matchType: 'CONTAINS' },
-    { id: 'rule_def_renov_1', keyword: 'მეტრომარტ', categoryId: 'cat_exp_renovation', matchType: 'CONTAINS' },
-    { id: 'rule_def_renov_2', keyword: 'ბრიკორამა', categoryId: 'cat_exp_renovation', matchType: 'CONTAINS' },
-    { id: 'rule_def_renov_3', keyword: 'bricorama', categoryId: 'cat_exp_renovation', matchType: 'CONTAINS' },
-    { id: 'rule_def_renov_4', keyword: 'სარემონტო', categoryId: 'cat_exp_renovation', matchType: 'CONTAINS' },
-    { id: 'rule_def_sal_1', keyword: 'ხელფას', categoryId: 'cat_inc_salary', matchType: 'CONTAINS' },
-    { id: 'rule_def_sal_2', keyword: 'salary', categoryId: 'cat_inc_salary', matchType: 'CONTAINS' }
-  ];
+  // მომხმარებლის მოთხოვნით, ნაგულისხმევი ავტო-კატეგორიზაციის წესები ცარიელია (მომხმარებელი თავად დაამატებს მოგვიანებით)
+  const DEFAULT_RULES = [];
 
   class AppState {
     constructor(storage) {
@@ -276,28 +194,19 @@
           await this.storage.putBatch('categories', toAdd);
         }
 
-        // ავტო-კატეგორიზაციის წესების განახლება
+        // მომხმარებლის მოთხოვნით, ავტო-კატეგორიზაციის ძველი/ნაგულისხმევი წესების სრული გასუფთავება
         const existingRules = await this.storage.getAll('rules');
-        const existingKeywords = new Set(existingRules.map(r => (r.keyword || '').toLowerCase().trim()));
-        const updatedCats = await this.storage.getAll('categories');
-        const catMap = new Map(updatedCats.map(c => [c.name.trim(), c.id]));
+        const oldDefRules = existingRules.filter(r => r.id && (r.id.startsWith('rule_def_') || /^rule_\d+$/.test(r.id)));
+        for (const r of oldDefRules) {
+          await this.storage.delete('rules', r.id);
+        }
 
-        const rulesToAdd = [];
-        for (const r of DEFAULT_RULES) {
-          if (!existingKeywords.has(r.keyword.toLowerCase().trim())) {
-            const targetCat = DEFAULT_CATEGORIES.find(d => d.id === r.categoryId);
-            const resolvedCatId = targetCat && catMap.get(targetCat.name) ? catMap.get(targetCat.name) : r.categoryId;
-            rulesToAdd.push({
-              id: r.id,
-              keyword: r.keyword,
-              categoryId: resolvedCatId,
-              matchType: r.matchType || 'CONTAINS'
-            });
+        try {
+          if (typeof localStorage !== 'undefined' && !localStorage.getItem('pf_rules_cleared_by_user_v1')) {
+            await this.storage.clearStore('rules');
+            localStorage.setItem('pf_rules_cleared_by_user_v1', 'true');
           }
-        }
-        if (rulesToAdd.length > 0) {
-          await this.storage.putBatch('rules', rulesToAdd);
-        }
+        } catch (e) {}
       } catch (err) {
         console.warn('ensureDefaultCategoriesAndRules error:', err);
       }
@@ -696,6 +605,12 @@
       await this.storage.delete('rules', id);
       await this.loadAll();
       this.notify({ type: 'RULE_DELETED', id });
+    }
+
+    async clearAllRules() {
+      await this.storage.clearStore('rules');
+      await this.loadAll();
+      this.notify({ type: 'RULES_CLEARED' });
     }
 
     /**
