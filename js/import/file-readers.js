@@ -153,11 +153,14 @@
             if (!PdfExtractor) {
               throw new Error('PDF პარსერი არ არის ჩატვირთული');
             }
-            const lines = await PdfExtractor.extractTextFromPdf(buf);
+            const pdfResult = await PdfExtractor.extractTextFromPdf(buf);
+            const lines = Array.isArray(pdfResult) ? pdfResult : (pdfResult.lines || []);
+            const pages = pdfResult.pages || (lines && lines.pages) || [];
             resolve({
               format: 'PDF',
               filename: file.name,
               lines,
+              pages,
               rawText: lines.join('\n')
             });
           } catch (err) {

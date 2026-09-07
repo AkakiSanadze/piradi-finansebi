@@ -290,11 +290,181 @@
   }
 
   // =========================================================================
-  // 4. ტექსტური PDF ამონაწერის პარსერი (BOG & TBC & Liberty)
+  // 4. თიბისი ბანკის PDF ამონაწერის პარსერი (2D Coordinates & Table)
+  // =========================================================================
+  function parseTbcPdfWithCoords(pages) {
+    if (!Array.isArray(pages) || pages.length === 0) return [];
+    const transactions = [];
+
+    for (const page of pages) {
+      const items = page.items;
+      if (!items || items.length === 0) continue;
+
+      // ვპოულობთ თარიღის სვეტის ელემენტებს (x: 40..80, ფორმატი DD/MM/YYYY)
+      const dateItems = items
+        .filter(it => it.x >= 40 && it.x <= 80 && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(it.str))
+        .sort((a, b) => b.y - a.y); // ზემოდან ქვემოთ
+
+      for (let i = 0; i < dateItems.length; i++) {
+        const dItem = dateItems[i];
+        const topY = dItem.y + 10;
+        const nextDate = dateItems[i + 1];
+        const bottomY = nextDate ? nextDate.y + 3 : 25;
+
+        // სტრიქონის ელემენტები Y-დიაპაზონში
+        const rowItems = items.filter(it => it.y <= topY && it.y >= bottomY);
+
+        // სვეტები TBC-ის განლაგებით:
+        // დანიშნულება: x in [90, 340]
+        // დამატებითი ინფო: x in [340, 630]
+        // გასული თანხა: x in [630, 690] -> EXPENSE
+        // შემოსული თანხა: x in [690, 750] -> INCOME
+        // ბალანსი: x in [750, 820]
+        const descParts = rowItems.filter(it => it.x >= 90 && it.x < 340).map(it => it.str);
+        const infoParts = rowItems.filter(it => it.x >= 340 && it.x < 630).map(it => it.str);
+        const paidOutItems = rowItems.filter(it => it.x >= 630 && it.x < 690 && /^\d+[\.,]\d{2}$/.test(it.str));
+        const paidInItems = rowItems.filter(it => it.x >= 690 && it.x < 750 && /^\d+[\.,]\d{2}$/.test(it.str));
+
+        let type = 'EXPENSE';
+        let amountCents = 0;
+
+        if (paidOutItems.length > 0) {
+          type = 'EXPENSE';
+          amountCents = Money.toCents(paidOutItems[0].str);
+        } else if (paidInItems.length > 0) {
+          type = 'INCOME';
+          amountCents = Money.toCents(paidInItems[0].str);
+        }
+
+        if (amountCents === 0) continue;
+
+        const date = normalizeDate(dItem.str);
+        const fullDesc = (descParts.join(' ') + ' ' + infoParts.join(' ')).trim();
+
+        let bankTxId = null;
+        const idMatch = fullDesc.match(/\b(GE\d{2}TB\d{16})\b/);
+        if (idMatch) bankTxId = idMatch[1];
+
+        transactions.push({
+          date,
+          amount: amountCents,
+          type,
+          description: fullDesc || 'პირადი გადარიცხვა თიბისიში',
+          bankTxId,
+          currency: 'GEL'
+        });
+      }
+    }
+
+    return transactions;
+  }
+
+  // =========================================================================
+  // 5. თიბისი ბანკის ტექსტური ხაზების პარსერი (Fallback)
+  // =========================================================================
+  function parseTbcPdfLines(lines) {
+    if (!Array.isArray(lines) || lines.length === 0) return [];
+
+    let runningBalance = null;
+    for (const line of lines) {
+      const obMatch = line.match(/საწყისი ნაშთი.*?([\d,]+\.\d{2})/i);
+      if (obMatch) runningBalance = parseFloat(obMatch[1].replace(',', ''));
+    }
+
+    function isTbcHeaderOrNoise(str) {
+      const s = str.trim();
+      if (!s) return true;
+      if (/^\d+\s*-\s*\d+$/.test(s)) return true; // გვერდის ნომრები: 1 - 2
+      if (/^(თარიღი|date|დანიშნულება|description|დამატებითი ინფორმაცია|additional information|გასული|paid out|შემოსული|paid in|ბალანსი|balance|თანხა|amount)$/i.test(s)) return true;
+      if (/^(ამონაწერი|account statement|ანგარიშის მფლობელი|account holder|საწყისი ნაშთი|საბოლოო ნაშთი|სულ გასული|სულ შემოსული|statements contain)/i.test(s)) return true;
+      return false;
+    }
+
+    const dateRegex = /^(\d{1,2}\/\d{1,2}\/\d{4})/;
+    const blocks = [];
+    let currentBlock = null;
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (isTbcHeaderOrNoise(line)) continue;
+
+      const m = line.match(dateRegex);
+      if (m) {
+        if (currentBlock) blocks.push(currentBlock);
+        currentBlock = [line];
+      } else if (currentBlock) {
+        if (!isTbcHeaderOrNoise(line)) {
+          currentBlock.push(line);
+        }
+      }
+    }
+    if (currentBlock) blocks.push(currentBlock);
+
+    const transactions = [];
+    for (const b of blocks) {
+      const cleanLines = b.filter(l => !/^\d+\s*-\s*\d+$/.test(l.trim()));
+      const fullText = cleanLines.join(' ');
+      const dateMatch = fullText.match(dateRegex);
+      if (!dateMatch) continue;
+
+      const date = normalizeDate(dateMatch[1]);
+      if (!date) continue;
+
+      // TBC სტრიქონი მთავრდება [თანხა] [ბალანსი] წყვილით
+      const endMatch = fullText.match(/(\d+[\.,]\d{2})\s+(\d+[\.,]\d{2})\s*$/);
+      if (!endMatch) continue;
+
+      const amtFloat = parseFloat(endMatch[1].replace(',', '.'));
+      const balFloat = parseFloat(endMatch[2].replace(',', '.'));
+      const amountCents = Money.toCents(amtFloat);
+      if (amountCents === 0) continue;
+
+      let type = 'EXPENSE';
+      if (runningBalance !== null) {
+        const diff = Math.round((balFloat - runningBalance) * 100);
+        if (diff === amountCents) {
+          type = 'INCOME';
+        } else if (-diff === amountCents) {
+          type = 'EXPENSE';
+        }
+      } else {
+        if (/salary|income|credit|refund|ჩარიცხვ|შემოსავალ|ხელფას/i.test(fullText)) {
+          type = 'INCOME';
+        }
+      }
+      runningBalance = balFloat;
+
+      const desc = fullText
+        .replace(dateRegex, '')
+        .replace(/(\d+[\.,]\d{2})\s+(\d+[\.,]\d{2})\s*$/, '')
+        .trim();
+
+      transactions.push({
+        date,
+        amount: amountCents,
+        type,
+        description: desc || 'თიბისი ოპერაცია',
+        bankTxId: null,
+        currency: 'GEL'
+      });
+    }
+
+    return transactions;
+  }
+
+  // =========================================================================
+  // 6. ზოგადი / BOG ტექსტური PDF ამონაწერის პარსერი
   // =========================================================================
   function parsePdfLines(lines, bankHint = 'BOG') {
     if (!Array.isArray(lines) || lines.length === 0) {
       throw new Error('PDF ფაილში ტექსტი ვერ მოიძებნა. თუ ფაილი სკანირებულია, ამ ვერსიაში OCR არ არის მხარდაჭერილი.');
+    }
+
+    // თუ ხაზები TBC-ის ფორმატის აღმოჩნდა
+    const sampleText = lines.slice(0, 30).join(' ');
+    if (bankHint === 'TBC' || /თიბისი|TBCBGE|GE\d{2}TB|TBCBank/i.test(sampleText)) {
+      const tbcTxs = parseTbcPdfLines(lines);
+      if (tbcTxs.length > 0) return tbcTxs;
     }
 
     const transactions = [];
@@ -314,8 +484,15 @@
       let amountCents = 0;
       let currency = null;
 
+      // ვასუფთავებთ ხაზის ასლს IBAN-ებისა და ბარათის ნომრებისგან თანხის ძებნისთვის,
+      // რათა ანგარიშის 16-ნიშნა ნომერი არ აღიქვას თანხად
+      const lineWithoutIbans = line
+        .replace(/\bGE\d{2}[A-Za-z]{2}\d{16}\b/g, '')
+        .replace(/\b\d{6}\*+\d{4}\b/g, '')
+        .replace(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g, '');
+
       // ვამოწმებთ BOG-ის სპეციფიკურ ფორმატს: "თანხა:? GEL10.00" ან "თანხა GEL1,024.00"
-      const explicitAmtMatch = line.match(/თანხა:?\s*([A-Za-z]{3})?\s*([0-9,]+(?:\.[0-9]{2})?)/i);
+      const explicitAmtMatch = lineWithoutIbans.match(/თანხა:?\s*([A-Za-z]{3})?\s*([0-9,]+(?:\.[0-9]{2})?)/i);
       if (explicitAmtMatch) {
         if (explicitAmtMatch[1]) currency = explicitAmtMatch[1].toUpperCase();
         const cleanAmt = explicitAmtMatch[2].replace(/,/g, '');
@@ -324,7 +501,7 @@
 
       // თუ explicit არ მოიძებნა, ვეძებთ ზოგად თანხის შაბლონს (-45.50 ან 3200.00)
       if (amountCents === 0) {
-        const generalAmtMatch = line.match(/(-?\d+[\s,]?\d*[.,]\d{1,2})/);
+        const generalAmtMatch = lineWithoutIbans.match(/(?:^|\s)(-?\d{1,6}(?:,\d{3})*(?:\.\d{1,2})|-?\d+[.,]\d{1,2})(?:\s|$)/);
         if (generalAmtMatch) {
           const cleanAmt = generalAmtMatch[1].replace(/\s+/g, '').replace(/,/g, '.');
           amountCents = Math.abs(Money.toCents(cleanAmt));
@@ -354,7 +531,7 @@
       // 3. აღწერისა და დოკუმენტის ნომრის ამოღება ხაზიდან
       let desc = line
         .replace(dateMatch[0], '')
-        .replace(/\s-?\d+[.,]\d+\s*$/, '') // სტრიქონის ბოლოში მყოფი ციფრი (-10,0 ან 15,0)
+        .replace(/\s-?\d+[.,]\d+\s*$/, '')
         .replace(/[|;]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
@@ -389,11 +566,35 @@
   }
 
   /**
-   * ავტომატური არჩევა ბანკის მიხედვით
+   * ავტომატური არჩევა ბანკისა და ფორმატის მიხედვით
    */
   function parseStatement(fileResult, bankType = 'BOG') {
     if (fileResult.format === 'PDF') {
-      return parsePdfLines(fileResult.lines || (fileResult.rawText ? fileResult.rawText.split('\n') : []), bankType);
+      const rawText = fileResult.rawText || (fileResult.lines ? fileResult.lines.join('\n') : '');
+      const pages = fileResult.pages || (fileResult.lines && fileResult.lines.pages) || [];
+      const lines = fileResult.lines || (rawText ? rawText.split('\n') : []);
+
+      // ბანკის ავტომატური ამოცნობა PDF ტექსტიდან
+      let detectedBank = bankType;
+      if (/თიბისი|TBCBGE|GE\d{2}TB|TBCBank/i.test(rawText)) {
+        detectedBank = 'TBC';
+      } else if (/საქართველოს ბანკი|BAGAGE|GE\d{2}BG/i.test(rawText)) {
+        detectedBank = 'BOG';
+      } else if (/ლიბერთი|LBRTGE|GE\d{2}LB/i.test(rawText)) {
+        detectedBank = 'LIBERTY';
+      }
+
+      if (detectedBank === 'TBC') {
+        if (pages && pages.length > 0 && pages.some(p => p.items && p.items.length > 0)) {
+          const tbcCoordTxs = parseTbcPdfWithCoords(pages);
+          if (tbcCoordTxs.length > 0) return tbcCoordTxs;
+        }
+        return parseTbcPdfLines(lines);
+      } else if (detectedBank === 'BOG') {
+        return parsePdfLines(lines, 'BOG');
+      } else {
+        return parsePdfLines(lines, detectedBank);
+      }
     }
 
     const rows = fileResult.rows;
@@ -425,6 +626,8 @@
     parseTBCTable,
     parseLibertyTable,
     parsePdfLines,
+    parseTbcPdfWithCoords,
+    parseTbcPdfLines,
     parseStatement
   };
 

@@ -135,11 +135,25 @@
         });
         const pdf = await loadingTask.promise;
         const allLines = [];
+        const pages = [];
 
         for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
           const page = await pdf.getPage(pageNum);
           const textContent = await page.getTextContent();
           
+          const pageItems = textContent.items.map(item => ({
+            str: item.str ? item.str.trim() : '',
+            x: item.transform ? Math.round(item.transform[4]) : 0,
+            y: item.transform ? Math.round(item.transform[5]) : 0,
+            w: item.width ? Math.round(item.width) : 0,
+            h: item.height ? Math.round(item.height) : 0
+          })).filter(it => it.str && it.str.length > 0);
+
+          pages.push({
+            pageNumber: pageNum,
+            items: pageItems
+          });
+
           let lastY = null;
           let currentLineParts = [];
 
@@ -164,6 +178,7 @@
         }
 
         if (allLines.length > 0) {
+          allLines.pages = pages;
           return allLines;
         }
       } catch (e) {

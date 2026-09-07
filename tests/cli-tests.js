@@ -350,6 +350,105 @@ async function runAllTests() {
     assert.strictEqual(realParsed[5].amount, 1500);
   });
 
+  test('TBC ტექსტური PDF ამონაწერის პარსინგი (ხაზობრივი & IBAN-ის იგნორირება)', () => {
+    const tbcLines = [
+      'ამონაწერი ანგარიშიდან: GE70TB7030645066300009',
+      'საწყისი ნაშთი / Opening Balance 1.33 GEL',
+      'საბოლოო ნაშთი / Closing Balance 464.64 GEL',
+      'თარიღი Date დანიშნულება Description გასული Paid Out შემოსული Paid In ბალანსი Balance',
+      '03/09/2026 პირადი გადარიცხვა თიბისიში გულნარა ჭკუასელი, TBCBGE22, GE34TB7610645064300035 200.00 201.33',
+      '03/09/2026 პირადი გადარიცხვა თიბისიში ლიზიკო ქსოვრელი, TBCBGE22, GE59TB7106545064300055 55.00 146.33',
+      '04/09/2026 პირადი გადარიცხვა თიბისიში ნანა პოპიაშვილი, TBCBGE22, GE70TB7629045064300019 46.35 99.98',
+      '04/09/2026 პირადი გადარიცხვა თიბისიში ნანა პოპიაშვილი, TBCBGE22, GE70TB7629045064300019 7.30 92.68',
+      '1 - 2',
+      '05/09/2026 POS - 2nabiji, 43.99 GEL, Sep 4 2026 6:24PM, სასურსათო მაღაზიები, MCC: 5411, MC, 537493******8917 TBCBank_ის MC ბარათებით 43.99 48.69',
+      '05/09/2026 POS - 2nabiji, 0.23 GEL, Sep 4 2026 11:35PM, სასურსათო მაღაზიები, MCC: 5411, MC, 537493******8917 TBCBank_ის MC ბარათებით 0.23 48.46',
+      '05/09/2026 პირადი გადარიცხვა თიბისიში გულნარა ჭკუასელი, TBCBGE22, GE34TB7610645064300035 100.00 148.46',
+      '05/09/2026 პირადი გადარიცხვა თიბისიში ლიზიკო ქსოვრელი, TBCBGE22, GE59TB7106545064300055 55.00 93.46',
+      '06/09/2026 პირადი გადარიცხვა სს "თიბისი ბანკი", TBCBGE22, GE92TB0000000251103120 475.00 568.46',
+      '06/09/2026 POS - WOLT GEORGIA LTD, 40.26 GEL, Sep 5 2026 9:08AM, სხვადასხვა ხარჯები 40.26 528.20',
+      '07/09/2026 POS - 2nabiji, 63.56 GEL, Sep 6 2026 8:12PM, სასურსათო მაღაზიები 63.56 464.64',
+      '2 - 2'
+    ];
+
+    const parsed = BankParsers.parseStatement({ format: 'PDF', lines: tbcLines, rawText: tbcLines.join('\n') }, 'TBC');
+    assert.strictEqual(parsed.length, 11, 'სულ უნდა მოიძებნოს 11 ოპერაცია');
+
+    // შემოწმება: IBAN-ის რიცხვები არ უნდა გახდეს თანხა!
+    assert.strictEqual(parsed[0].amount, 20000); // 200.00 GEL
+    assert.strictEqual(parsed[0].type, 'INCOME');
+    assert.strictEqual(parsed[0].date, '2026-09-03');
+
+    assert.strictEqual(parsed[1].amount, 5500); // 55.00 GEL
+    assert.strictEqual(parsed[1].type, 'EXPENSE');
+
+    assert.strictEqual(parsed[2].amount, 4635); // 46.35 GEL
+    assert.strictEqual(parsed[2].type, 'EXPENSE');
+
+    assert.strictEqual(parsed[3].amount, 730); // 7.30 GEL
+    assert.strictEqual(parsed[3].type, 'EXPENSE');
+
+    assert.strictEqual(parsed[4].amount, 4399); // 43.99 GEL
+    assert.strictEqual(parsed[4].type, 'EXPENSE');
+
+    assert.strictEqual(parsed[5].amount, 23); // 0.23 GEL
+    assert.strictEqual(parsed[5].type, 'EXPENSE');
+
+    assert.strictEqual(parsed[6].amount, 10000); // 100.00 GEL
+    assert.strictEqual(parsed[6].type, 'INCOME');
+
+    assert.strictEqual(parsed[7].amount, 5500); // 55.00 GEL
+    assert.strictEqual(parsed[7].type, 'EXPENSE');
+
+    assert.strictEqual(parsed[8].amount, 47500); // 475.00 GEL
+    assert.strictEqual(parsed[8].type, 'INCOME');
+
+    assert.strictEqual(parsed[9].amount, 4026); // 40.26 GEL
+    assert.strictEqual(parsed[9].type, 'EXPENSE');
+
+    assert.strictEqual(parsed[10].amount, 6356); // 63.56 GEL
+    assert.strictEqual(parsed[10].type, 'EXPENSE');
+
+    // ჯამური გასავალი და შემოსავალი
+    const totalExpenses = parsed.filter(t => t.type === 'EXPENSE').reduce((s, t) => s + t.amount, 0);
+    const totalIncomes = parsed.filter(t => t.type === 'INCOME').reduce((s, t) => s + t.amount, 0);
+    assert.strictEqual(totalExpenses, 31169); // 311.69 GEL
+    assert.strictEqual(totalIncomes, 77500);  // 775.00 GEL
+  });
+
+  test('TBC PDF ამონაწერის კოორდინატული (2D Table) პარსინგი', () => {
+    const mockPages = [
+      {
+        pageNumber: 1,
+        items: [
+          { str: 'თარიღი', x: 60, y: 197 },
+          { str: 'გასული თანხა', x: 659, y: 197 },
+          { str: 'შემოსული თანხა', x: 711, y: 197 },
+          { str: 'ბალანსი', x: 769, y: 197 },
+          // Row 1: Income 200.00
+          { str: '03/09/2026', x: 54, y: 148 },
+          { str: 'პირადი გადარიცხვა თიბისიში', x: 107, y: 148 },
+          { str: 'გულნარა ჭკუასელი, TBCBGE22, GE34TB7610645064300035', x: 361, y: 148 },
+          { str: '200.00', x: 705, y: 148 },
+          { str: '201.33', x: 769, y: 148 },
+          // Row 2: Expense 55.00
+          { str: '03/09/2026', x: 54, y: 121 },
+          { str: 'პირადი გადარიცხვა თიბისიში', x: 107, y: 121 },
+          { str: 'ლიზიკო ქსოვრელი, TBCBGE22, GE59TB7106545064300055', x: 361, y: 121 },
+          { str: '55.00', x: 653, y: 121 },
+          { str: '146.33', x: 769, y: 121 }
+        ]
+      }
+    ];
+
+    const parsed = BankParsers.parseTbcPdfWithCoords(mockPages);
+    assert.strictEqual(parsed.length, 2);
+    assert.strictEqual(parsed[0].amount, 20000);
+    assert.strictEqual(parsed[0].type, 'INCOME');
+    assert.strictEqual(parsed[1].amount, 5500);
+    assert.strictEqual(parsed[1].type, 'EXPENSE');
+  });
+
   test('Generic Column Mapping ოსტატი უცნობი ცხრილებისთვის', () => {
     const csvContent = fs.readFileSync(path.join(__dirname, '../sample-statements/generic_statement_sample.csv'), 'utf8');
     const rows = FileReaders.parseCSV(csvContent);
