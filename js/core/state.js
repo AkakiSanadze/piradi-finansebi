@@ -8,16 +8,112 @@
   const Money = (global.PFApp && global.PFApp.Money) || (typeof require !== 'undefined' ? require('./money.js') : null);
   const Models = (global.PFApp && global.PFApp.Models) || (typeof require !== 'undefined' ? require('./models.js') : null);
 
-  // ნაგულისხმევი სუფთა კატეგორიები ახალი პირადი ანგარიშისთვის
+  // ნაგულისხმევი კატეგორიები მომხმარებლის მოთხოვნის მიხედვით
   const DEFAULT_CATEGORIES = [
-    { id: 'cat_def_inc_salary', name: 'ხელფასი', type: 'INCOME', color: '#10b981', icon: 'briefcase', isArchived: false },
-    { id: 'cat_def_inc_other', name: 'სხვა შემოსავალი', type: 'INCOME', color: '#06b6d4', icon: 'plus-circle', isArchived: false },
-    { id: 'cat_def_exp_food', name: 'სასურსათო პროდუქტები', type: 'EXPENSE', color: '#f59e0b', icon: 'shopping-cart', isArchived: false },
-    { id: 'cat_def_exp_cafe', name: 'კაფე და რესტორანი', type: 'EXPENSE', color: '#ef4444', icon: 'coffee', isArchived: false },
-    { id: 'cat_def_exp_util', name: 'კომუნალურები და კავშირი', type: 'EXPENSE', color: '#3b82f6', icon: 'zap', isArchived: false },
-    { id: 'cat_def_exp_trans', name: 'ტრანსპორტი და საწვავი', type: 'EXPENSE', color: '#ec4899', icon: 'truck', isArchived: false },
-    { id: 'cat_def_exp_health', name: 'ჯანმრთელობა და აფთიაქი', type: 'EXPENSE', color: '#14b8a6', icon: 'activity', isArchived: false },
-    { id: 'cat_def_exp_other', name: 'სხვადასხვა ხარჯი', type: 'EXPENSE', color: '#64748b', icon: 'tag', isArchived: false }
+    // შემოსავალი
+    { id: 'cat_inc_salary', name: 'ხელფასი', type: 'INCOME', color: '#10b981', bgColor: '#d1fae5', textColor: '#065f46', icon: 'briefcase', isArchived: false },
+    { id: 'cat_inc_other', name: 'სხვა შემოსავალი', type: 'INCOME', color: '#06b6d4', bgColor: '#cffafe', textColor: '#155e75', icon: 'plus-circle', isArchived: false },
+
+    // ხარჯი (14 კატეგორია)
+    { id: 'cat_exp_groceries', name: 'სურსათი', type: 'EXPENSE', color: '#2c481f', bgColor: '#dce9cb', textColor: '#2c481f', icon: 'shopping-cart', isArchived: false },
+    { id: 'cat_exp_medical', name: 'სამედიცინო', type: 'EXPENSE', color: '#2a3243', bgColor: '#ddebff', textColor: '#2a3243', icon: 'activity', isArchived: false },
+    { id: 'cat_exp_pharmacy', name: 'აფთიაქი', type: 'EXPENSE', color: '#133819', bgColor: '#dbeeef', textColor: '#133819', icon: 'activity', isArchived: false },
+    { id: 'cat_exp_shipping', name: 'უცხოეთიდან ჩამოტანა', type: 'EXPENSE', color: '#3f4170', bgColor: '#c0e1ff', textColor: '#3f4170', icon: 'package', isArchived: false },
+    { id: 'cat_exp_veg', name: 'ხილ-ბოსტანი', type: 'EXPENSE', color: '#3f4528', bgColor: '#bbe1ba', textColor: '#3f4528', icon: 'shopping-cart', isArchived: false },
+    { id: 'cat_exp_utilities', name: 'კომუნალური', type: 'EXPENSE', color: '#131d38', bgColor: '#bac9e5', textColor: '#131d38', icon: 'zap', isArchived: false },
+    { id: 'cat_exp_mobile', name: 'მობილური', type: 'EXPENSE', color: '#20444f', bgColor: '#ccddcc', textColor: '#20444f', icon: 'phone', isArchived: false },
+    { id: 'cat_exp_household', name: 'საყოფაცხოვრებო', type: 'EXPENSE', color: '#153137', bgColor: '#92bbe0', textColor: '#153137', icon: 'home', isArchived: false },
+    { id: 'cat_exp_parking', name: 'პარკინგი', type: 'EXPENSE', color: '#292e4b', bgColor: '#a3afdc', textColor: '#292e4b', icon: 'map-pin', isArchived: false },
+    { id: 'cat_exp_transport', name: 'ტრანსპორტირება', type: 'EXPENSE', color: '#153a1f', bgColor: '#becead', textColor: '#153a1f', icon: 'truck', isArchived: false },
+    { id: 'cat_exp_bank_fee', name: 'საპაკეტო ტარიფი (ბანკი)', type: 'EXPENSE', color: '#1f1f1f', bgColor: '#e9e8e8', textColor: '#1f1f1f', icon: 'bank', isArchived: false },
+    { id: 'cat_exp_other', name: 'სხვადასხვა', type: 'EXPENSE', color: '#0a53a8', bgColor: '#0a53a8', textColor: '#ffffff', icon: 'tag', isArchived: false },
+    { id: 'cat_exp_tech', name: 'ტექნიკა', type: 'EXPENSE', color: '#b10202', bgColor: '#b10202', textColor: '#ffffff', icon: 'laptop', isArchived: false },
+    { id: 'cat_exp_renovation', name: 'რემონტი', type: 'EXPENSE', color: '#473822', bgColor: '#473822', textColor: '#dedcd8', icon: 'tool', isArchived: false }
+  ];
+
+  // ნაგულისხმევი ავტო-კატეგორიზაციის წესები
+  const DEFAULT_RULES = [
+    { id: 'rule_def_groceries_1', keyword: 'ნიკორა', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
+    { id: 'rule_def_groceries_2', keyword: 'აგროჰაბი', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
+    { id: 'rule_def_groceries_3', keyword: 'კარფურ', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
+    { id: 'rule_def_groceries_4', keyword: 'ორი ნაბიჯი', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
+    { id: 'rule_def_groceries_5', keyword: 'სპარ', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
+    { id: 'rule_def_groceries_6', keyword: 'ფრესკო', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
+    { id: 'rule_def_groceries_7', keyword: 'spar', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
+    { id: 'rule_def_groceries_8', keyword: 'carrefour', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
+    { id: 'rule_def_groceries_9', keyword: 'goodwill', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
+    { id: 'rule_def_groceries_10', keyword: 'გუდვილ', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
+    { id: 'rule_def_groceries_11', keyword: 'მადაგონ', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
+    { id: 'rule_def_med_1', keyword: 'კლინიკა', categoryId: 'cat_exp_medical', matchType: 'CONTAINS' },
+    { id: 'rule_def_med_2', keyword: 'ევექსი', categoryId: 'cat_exp_medical', matchType: 'CONTAINS' },
+    { id: 'rule_def_med_3', keyword: 'თოდუა', categoryId: 'cat_exp_medical', matchType: 'CONTAINS' },
+    { id: 'rule_def_med_4', keyword: 'evex', categoryId: 'cat_exp_medical', matchType: 'CONTAINS' },
+    { id: 'rule_def_med_5', keyword: 'სტომატოლოგ', categoryId: 'cat_exp_medical', matchType: 'CONTAINS' },
+    { id: 'rule_def_pharm_1', keyword: 'psp', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
+    { id: 'rule_def_pharm_2', keyword: 'პსპ', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
+    { id: 'rule_def_pharm_3', keyword: 'ავერსი', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
+    { id: 'rule_def_pharm_4', keyword: 'aversi', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
+    { id: 'rule_def_pharm_5', keyword: 'ფარმადეპო', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
+    { id: 'rule_def_pharm_6', keyword: 'pharmadepo', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
+    { id: 'rule_def_pharm_7', keyword: 'gpc', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
+    { id: 'rule_def_pharm_8', keyword: 'ჯპს', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
+    { id: 'rule_def_ship_1', keyword: 'usa2georgia', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
+    { id: 'rule_def_ship_2', keyword: 'camex', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
+    { id: 'rule_def_ship_3', keyword: 'inex', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
+    { id: 'rule_def_ship_4', keyword: 'kiwi post', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
+    { id: 'rule_def_ship_5', keyword: 'space cargo', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
+    { id: 'rule_def_ship_6', keyword: 'barami', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
+    { id: 'rule_def_ship_7', keyword: 'maleo', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
+    { id: 'rule_def_ship_8', keyword: 'ამანათ', categoryId: 'cat_exp_shipping', matchType: 'CONTAINS' },
+    { id: 'rule_def_veg_1', keyword: 'ხილ-ბოსტან', categoryId: 'cat_exp_veg', matchType: 'CONTAINS' },
+    { id: 'rule_def_veg_2', keyword: 'ბოსტნეულ', categoryId: 'cat_exp_veg', matchType: 'CONTAINS' },
+    { id: 'rule_def_util_1', keyword: 'თელასი', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
+    { id: 'rule_def_util_2', keyword: 'თელმიკო', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
+    { id: 'rule_def_util_3', keyword: 'ენერგი', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
+    { id: 'rule_def_util_4', keyword: 'energo-pro', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
+    { id: 'rule_def_util_5', keyword: 'gwp', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
+    { id: 'rule_def_util_6', keyword: 'წყალკანალ', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
+    { id: 'rule_def_mob_1', keyword: 'მაგთი', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
+    { id: 'rule_def_mob_2', keyword: 'magti', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
+    { id: 'rule_def_mob_3', keyword: 'სილქნეტ', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
+    { id: 'rule_def_mob_4', keyword: 'silknet', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
+    { id: 'rule_def_mob_5', keyword: 'cellfie', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
+    { id: 'rule_def_mob_6', keyword: 'სელფი', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
+    { id: 'rule_def_house_1', keyword: 'გორგია', categoryId: 'cat_exp_household', matchType: 'CONTAINS' },
+    { id: 'rule_def_house_2', keyword: 'gorgia', categoryId: 'cat_exp_household', matchType: 'CONTAINS' },
+    { id: 'rule_def_house_3', keyword: 'დომინო', categoryId: 'cat_exp_household', matchType: 'CONTAINS' },
+    { id: 'rule_def_house_4', keyword: 'domino', categoryId: 'cat_exp_household', matchType: 'CONTAINS' },
+    { id: 'rule_def_house_5', keyword: 'jysk', categoryId: 'cat_exp_household', matchType: 'CONTAINS' },
+    { id: 'rule_def_house_6', keyword: 'zarahome', categoryId: 'cat_exp_household', matchType: 'CONTAINS' },
+    { id: 'rule_def_park_1', keyword: 'პარკინგ', categoryId: 'cat_exp_parking', matchType: 'CONTAINS' },
+    { id: 'rule_def_park_2', keyword: 'parking', categoryId: 'cat_exp_parking', matchType: 'CONTAINS' },
+    { id: 'rule_def_trans_1', keyword: 'სატრანსპორტო', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
+    { id: 'rule_def_trans_2', keyword: 'bolt', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
+    { id: 'rule_def_trans_3', keyword: 'yandex', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
+    { id: 'rule_def_trans_4', keyword: 'მეტრო', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
+    { id: 'rule_def_trans_5', keyword: 'ავტობუსი', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
+    { id: 'rule_def_trans_6', keyword: 'socar', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
+    { id: 'rule_def_trans_7', keyword: 'gulf', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
+    { id: 'rule_def_trans_8', keyword: 'wissol', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
+    { id: 'rule_def_trans_9', keyword: 'ვისოლ', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
+    { id: 'rule_def_trans_10', keyword: 'რომპეტროლ', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
+    { id: 'rule_def_fee_1', keyword: 'საპაკეტო', categoryId: 'cat_exp_bank_fee', matchType: 'CONTAINS' },
+    { id: 'rule_def_fee_2', keyword: 'საკომისიო', categoryId: 'cat_exp_bank_fee', matchType: 'CONTAINS' },
+    { id: 'rule_def_fee_3', keyword: 'მომსახურების საკომისიო', categoryId: 'cat_exp_bank_fee', matchType: 'CONTAINS' },
+    { id: 'rule_def_fee_4', keyword: 'ყოველთვიური საკომისიო', categoryId: 'cat_exp_bank_fee', matchType: 'CONTAINS' },
+    { id: 'rule_def_fee_5', keyword: 'sms მომსახურება', categoryId: 'cat_exp_bank_fee', matchType: 'CONTAINS' },
+    { id: 'rule_def_fee_6', keyword: 'sms service', categoryId: 'cat_exp_bank_fee', matchType: 'CONTAINS' },
+    { id: 'rule_def_tech_1', keyword: 'ალტა', categoryId: 'cat_exp_tech', matchType: 'CONTAINS' },
+    { id: 'rule_def_tech_2', keyword: 'alta', categoryId: 'cat_exp_tech', matchType: 'CONTAINS' },
+    { id: 'rule_def_tech_3', keyword: 'ზუმერ', categoryId: 'cat_exp_tech', matchType: 'CONTAINS' },
+    { id: 'rule_def_tech_4', keyword: 'zoommer', categoryId: 'cat_exp_tech', matchType: 'CONTAINS' },
+    { id: 'rule_def_tech_5', keyword: 'ელიტ ელექტრონიქს', categoryId: 'cat_exp_tech', matchType: 'CONTAINS' },
+    { id: 'rule_def_renov_1', keyword: 'მეტრომარტ', categoryId: 'cat_exp_renovation', matchType: 'CONTAINS' },
+    { id: 'rule_def_renov_2', keyword: 'ბრიკორამა', categoryId: 'cat_exp_renovation', matchType: 'CONTAINS' },
+    { id: 'rule_def_renov_3', keyword: 'bricorama', categoryId: 'cat_exp_renovation', matchType: 'CONTAINS' },
+    { id: 'rule_def_renov_4', keyword: 'სარემონტო', categoryId: 'cat_exp_renovation', matchType: 'CONTAINS' },
+    { id: 'rule_def_sal_1', keyword: 'ხელფას', categoryId: 'cat_inc_salary', matchType: 'CONTAINS' },
+    { id: 'rule_def_sal_2', keyword: 'salary', categoryId: 'cat_inc_salary', matchType: 'CONTAINS' }
   ];
 
   class AppState {
@@ -127,8 +223,84 @@
         }
       }
 
+      await this.ensureDefaultCategoriesAndRules();
       await this.loadAll();
       this.notify({ type: 'MODE_CHANGED', mode });
+    }
+
+    /**
+     * უზრუნველყოფს მოთხოვნილი კატეგორიების და წესების არსებობას ბაზაში
+     */
+    async ensureDefaultCategoriesAndRules() {
+      try {
+        const existingCats = await this.storage.getAll('categories');
+        const catMapByName = new Map(existingCats.map(c => [c.name.trim(), c]));
+
+        // ძველი სახელების მიგრაცია ახალ სახელებზე და ფერებზე
+        const legacyRenames = {
+          'სასურსათო პროდუქტები': { name: 'სურსათი', color: '#2c481f', bgColor: '#dce9cb', textColor: '#2c481f' },
+          'კომუნალურები და კავშირი': { name: 'კომუნალური', color: '#131d38', bgColor: '#bac9e5', textColor: '#131d38' },
+          'ტრანსპორტი და საწვავი': { name: 'ტრანსპორტირება', color: '#153a1f', bgColor: '#becead', textColor: '#153a1f' },
+          'ჯანმრთელობა და აფთიაქი': { name: 'აფთიაქი', color: '#133819', bgColor: '#dbeeef', textColor: '#133819' },
+          'სხვადასხვა ხარჯი': { name: 'სხვადასხვა', color: '#0a53a8', bgColor: '#0a53a8', textColor: '#ffffff' }
+        };
+
+        for (const cat of existingCats) {
+          if (legacyRenames[cat.name]) {
+            const renameInfo = legacyRenames[cat.name];
+            cat.name = renameInfo.name;
+            cat.color = renameInfo.color;
+            cat.bgColor = renameInfo.bgColor;
+            cat.textColor = renameInfo.textColor;
+            await this.storage.put('categories', cat);
+            catMapByName.set(cat.name, cat);
+          } else {
+            const defMatch = DEFAULT_CATEGORIES.find(d => d.name.trim() === cat.name.trim());
+            if (defMatch && (!cat.bgColor || !cat.textColor || cat.bgColor !== defMatch.bgColor)) {
+              cat.color = defMatch.color;
+              cat.bgColor = defMatch.bgColor;
+              cat.textColor = defMatch.textColor;
+              await this.storage.put('categories', cat);
+            }
+          }
+        }
+
+        // ნებისმიერი კატეგორია, რომელიც ჯერ არ არსებობს, დავამატოთ
+        const toAdd = [];
+        for (const def of DEFAULT_CATEGORIES) {
+          if (!catMapByName.has(def.name.trim())) {
+            toAdd.push({ ...def });
+          }
+        }
+        if (toAdd.length > 0) {
+          await this.storage.putBatch('categories', toAdd);
+        }
+
+        // ავტო-კატეგორიზაციის წესების განახლება
+        const existingRules = await this.storage.getAll('rules');
+        const existingKeywords = new Set(existingRules.map(r => (r.keyword || '').toLowerCase().trim()));
+        const updatedCats = await this.storage.getAll('categories');
+        const catMap = new Map(updatedCats.map(c => [c.name.trim(), c.id]));
+
+        const rulesToAdd = [];
+        for (const r of DEFAULT_RULES) {
+          if (!existingKeywords.has(r.keyword.toLowerCase().trim())) {
+            const targetCat = DEFAULT_CATEGORIES.find(d => d.id === r.categoryId);
+            const resolvedCatId = targetCat && catMap.get(targetCat.name) ? catMap.get(targetCat.name) : r.categoryId;
+            rulesToAdd.push({
+              id: r.id,
+              keyword: r.keyword,
+              categoryId: resolvedCatId,
+              matchType: r.matchType || 'CONTAINS'
+            });
+          }
+        }
+        if (rulesToAdd.length > 0) {
+          await this.storage.putBatch('rules', rulesToAdd);
+        }
+      } catch (err) {
+        console.warn('ensureDefaultCategoriesAndRules error:', err);
+      }
     }
 
     /**
@@ -582,6 +754,7 @@
       await this.storage.clearAllData();
       if (this.mode === 'private') {
         await this.storage.putBatch('categories', DEFAULT_CATEGORIES);
+        await this.storage.putBatch('rules', DEFAULT_RULES);
         try {
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem('pf_active_mode', 'private');
@@ -601,7 +774,8 @@
 
   const State = {
     AppState,
-    DEFAULT_CATEGORIES
+    DEFAULT_CATEGORIES,
+    DEFAULT_RULES
   };
 
   if (typeof module !== 'undefined' && module.exports) {

@@ -328,6 +328,7 @@
                     <span>${tx.date}</span>
                     <span>•</span>
                     <span>${Components.escapeHtml(acc.name)}</span>
+                    ${tx.categoryId ? `<span>•</span>${Components.renderCategoryBadge(cat)}` : ''}
                   </div>
                 </div>
               </div>

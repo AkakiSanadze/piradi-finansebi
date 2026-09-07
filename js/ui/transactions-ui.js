@@ -208,7 +208,7 @@
                     <span>${tx.date}</span>
                     <span>•</span>
                     <span style="font-weight: 500;">${transferDetails}</span>
-                    ${tx.categoryId ? `<span>•</span><span class="badge" style="background-color: ${cat.color}20; color: ${cat.color};">${Components.escapeHtml(cat.name)}</span>` : ''}
+                    ${tx.categoryId ? `<span>•</span>${Components.renderCategoryBadge(cat)}` : ''}
                     ${tx.bankTxId ? `<span>•</span><span style="font-size: 11px; color: var(--text-muted);">#${Components.escapeHtml(tx.bankTxId)}</span>` : ''}
                   </div>
                 </div>

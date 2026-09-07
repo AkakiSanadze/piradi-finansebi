@@ -90,17 +90,21 @@
       <div class="card">
         <div class="card-header">
           <h2 class="card-title">კატეგორიების მართვა (${categories.length})</h2>
-          <button class="btn btn-primary btn-sm" id="btn-add-category">
-            ${Components.renderIcon('plus', 16)} ახალი კატეგორია
-          </button>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-secondary btn-sm" id="btn-sync-default-categories" title="14 ძირითადი კატეგორიის სინქრონიზაცია">
+              ${Components.renderIcon('repeat', 15)} კატეგორიების აღდგენა
+            </button>
+            <button class="btn btn-primary btn-sm" id="btn-add-category">
+              ${Components.renderIcon('plus', 16)} ახალი კატეგორია
+            </button>
+          </div>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
           ${categories.map(c => `
             <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background-color: var(--bg-surface); border-radius: var(--radius-md); opacity: ${c.isArchived ? 0.6 : 1};">
               <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="width: 12px; height: 12px; border-radius: 50%; background-color: ${c.color};"></span>
-                <span style="font-weight: 600; font-size: 13.5px;">${Components.escapeHtml(c.name)}</span>
+                ${Components.renderCategoryBadge(c)}
                 <span class="badge ${c.type === 'INCOME' ? 'badge-income' : 'badge-expense'}" style="font-size: 10px;">
                   ${c.type === 'INCOME' ? 'შემოსავალი' : 'ხარჯი'}
                 </span>
@@ -129,11 +133,9 @@
             const cat = state.categories.find(c => c.id === r.categoryId) || { name: 'უცნობი', color: '#64748b' };
             return `
               <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background-color: var(--bg-surface); border-radius: var(--radius-md); font-size: 13px;">
-                <div>
-                  საკვანძო სიტყვა: <strong>"${Components.escapeHtml(r.keyword)}"</strong> ➔ 
-                  <span class="badge" style="background-color: ${cat.color}20; color: ${cat.color};">
-                    ${Components.escapeHtml(cat.name)}
-                  </span>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <span>საკვანძო სიტყვა: <strong>"${Components.escapeHtml(r.keyword)}"</strong> ➔</span>
+                  ${Components.renderCategoryBadge(cat)}
                 </div>
                 <button class="btn-icon btn-delete-rule" data-id="${r.id}" title="წაშლა" style="width: 26px; height: 26px; min-width: 26px; min-height: 26px; color: var(--color-expense);">
                   ${Components.renderIcon('trash', 13)}
@@ -329,6 +331,21 @@
     });
     document.getElementById('btn-close-cat-modal')?.addEventListener('click', () => Components.closeModal('modal-category'));
     document.getElementById('btn-cancel-cat')?.addEventListener('click', () => Components.closeModal('modal-category'));
+
+    document.getElementById('btn-sync-default-categories')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-sync-default-categories');
+      try {
+        if (btn) btn.disabled = true;
+        await state.ensureDefaultCategoriesAndRules();
+        await state.loadAll();
+        Components.showToast('კატეგორიები და წესები წარმატებით განახლდა');
+        renderSettings();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
 
     document.getElementById('form-category')?.addEventListener('submit', async (e) => {
       e.preventDefault();

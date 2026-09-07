@@ -495,6 +495,84 @@ async function runAllTests() {
     assert.strictEqual(localStorage.getItem('pf_demo_cleared'), null);
   });
 
+  console.log('\n--- 6. CUSTOM CATEGORIES & AUTO-CATEGORIZATION SYNC TESTS ---');
+  await asyncTest('14 მომხმარებლის მოთხოვნილი კატეგორია და სწორი ფერები ინიციალიზდება', async () => {
+    const storage = new MemoryStorageEngine('cats_test_');
+    const state = new State.AppState(storage);
+    await state.init();
+
+    const expectedNames = [
+      'სურსათი',
+      'სამედიცინო',
+      'აფთიაქი',
+      'უცხოეთიდან ჩამოტანა',
+      'ხილ-ბოსტანი',
+      'კომუნალური',
+      'მობილური',
+      'საყოფაცხოვრებო',
+      'პარკინგი',
+      'ტრანსპორტირება',
+      'საპაკეტო ტარიფი (ბანკი)',
+      'სხვადასხვა',
+      'ტექნიკა',
+      'რემონტი'
+    ];
+
+    const categoryNames = state.categories.map(c => c.name);
+    for (const name of expectedNames) {
+      assert(categoryNames.includes(name), `კატეგორია "${name}" უნდა არსებობდეს სიაში`);
+      const cat = state.categories.find(c => c.name === name);
+      assert(cat.bgColor, `კატეგორიას "${name}" უნდა ჰქონდეს bgColor`);
+      assert(cat.textColor, `კატეგორიას "${name}" უნდა ჰქონდეს textColor`);
+    }
+
+    // შევამოწმოთ ავტო-კატეგორიზაციის წესები
+    const AutoCategorizer = require('../js/import/auto-categorizer.js');
+    const txs = [
+      { id: 't1', description: 'სუპერმარკეტი ნიკორა' },
+      { id: 't2', description: 'კლინიკა ევექსი' },
+      { id: 't3', description: 'სააფთიაქო ქსელი PSP' },
+      { id: 't4', description: 'გადახდა USA2GEORGIA ამანათი' },
+      { id: 't5', description: 'თელასი ელექტროენერგია' },
+      { id: 't6', description: 'მაგთიკომი მობილური' },
+      { id: 't7', description: 'თბილისის პარკინგი' },
+      { id: 't8', description: 'საპაკეტო მომსახურების საკომისიო' },
+      { id: 't9', description: 'მაღაზია ზუმერი ტელეფონი' }
+    ];
+
+    const categorized = AutoCategorizer.applyRulesToTransactions(txs, state.rules);
+    const catMap = new Map(state.categories.map(c => [c.id, c.name]));
+
+    assert.strictEqual(catMap.get(categorized[0].categoryId), 'სურსათი');
+    assert.strictEqual(catMap.get(categorized[1].categoryId), 'სამედიცინო');
+    assert.strictEqual(catMap.get(categorized[2].categoryId), 'აფთიაქი');
+    assert.strictEqual(catMap.get(categorized[3].categoryId), 'უცხოეთიდან ჩამოტანა');
+    assert.strictEqual(catMap.get(categorized[4].categoryId), 'კომუნალური');
+    assert.strictEqual(catMap.get(categorized[5].categoryId), 'მობილური');
+    assert.strictEqual(catMap.get(categorized[6].categoryId), 'პარკინგი');
+    assert.strictEqual(catMap.get(categorized[7].categoryId), 'საპაკეტო ტარიფი (ბანკი)');
+    assert.strictEqual(catMap.get(categorized[8].categoryId), 'ტექნიკა');
+  });
+
+  await asyncTest('ძველი კატეგორიების ავტომატური მიგრაცია და განახლება', async () => {
+    localStorage.setItem('pf_active_mode', 'private');
+    const storage = new MemoryStorageEngine();
+    const state = new State.AppState(storage);
+    await state.init();
+
+    // ჩავწეროთ ძველი კატეგორია ბაზაში
+    await state.storage.put('categories', { id: 'old_1', name: 'სასურსათო პროდუქტები', type: 'EXPENSE', color: '#ff0000' });
+    // გავუშვათ სინქრონიზაცია
+    await state.ensureDefaultCategoriesAndRules();
+    await state.loadAll();
+
+    const migrated = state.categories.find(c => c.id === 'old_1');
+    assert(migrated, 'მიგრირებული კატეგორია უნდა მოიძებნოს');
+    assert.strictEqual(migrated.name, 'სურსათი');
+    assert.strictEqual(migrated.bgColor, '#dce9cb');
+    assert.strictEqual(migrated.textColor, '#2c481f');
+  });
+
   console.log(`\n========================================`);
   console.log(`ტესტების შედეგი: ჩაბარდა: ${passCount} | ჩაიჭრა: ${failCount}`);
   console.log(`========================================\n`);

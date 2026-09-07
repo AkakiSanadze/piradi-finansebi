@@ -138,6 +138,8 @@
       name: data.name.trim(),
       type: type,
       color: data.color || '#4f46e5',
+      bgColor: data.bgColor || null,
+      textColor: data.textColor || null,
       icon: data.icon || 'tag',
       isArchived: Boolean(data.isArchived)
     };

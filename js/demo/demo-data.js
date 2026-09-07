@@ -62,22 +62,27 @@
       }
     ];
 
-    // კატეგორიები
+    // კატეგორიები (14 ხარჯი + 2 შემოსავალი)
     const categories = [
       // შემოსავალი
-      { id: 'cat_inc_salary', name: 'ხელფასი', type: 'INCOME', color: '#10b981', icon: 'briefcase', isArchived: false },
-      { id: 'cat_inc_freelance', name: 'ფრილანსი / ჰონორარი', type: 'INCOME', color: '#06b6d4', icon: 'laptop', isArchived: false },
-      { id: 'cat_inc_invest', name: 'ინვესტიცია / დივიდენდი', type: 'INCOME', color: '#8b5cf6', icon: 'trending-up', isArchived: false },
-      { id: 'cat_inc_other', name: 'სხვა შემოსავალი', type: 'INCOME', color: '#64748b', icon: 'plus-circle', isArchived: false },
+      { id: 'cat_inc_salary', name: 'ხელფასი', type: 'INCOME', color: '#10b981', bgColor: '#d1fae5', textColor: '#065f46', icon: 'briefcase', isArchived: false },
+      { id: 'cat_inc_other', name: 'სხვა შემოსავალი', type: 'INCOME', color: '#06b6d4', bgColor: '#cffafe', textColor: '#155e75', icon: 'plus-circle', isArchived: false },
+
       // ხარჯი
-      { id: 'cat_exp_groceries', name: 'სასურსათო პროდუქტები', type: 'EXPENSE', color: '#f59e0b', icon: 'shopping-cart', isArchived: false },
-      { id: 'cat_exp_cafe', name: 'კაფე და რესტორანი', type: 'EXPENSE', color: '#ef4444', icon: 'coffee', isArchived: false },
-      { id: 'cat_exp_utilities', name: 'კომუნალურები და კავშირი', type: 'EXPENSE', color: '#3b82f6', icon: 'zap', isArchived: false },
-      { id: 'cat_exp_transport', name: 'ტრანსპორტი და საწვავი', type: 'EXPENSE', color: '#ec4899', icon: 'truck', isArchived: false },
-      { id: 'cat_exp_health', name: 'ჯანმრთელობა და აფთიაქი', type: 'EXPENSE', color: '#14b8a6', icon: 'activity', isArchived: false },
-      { id: 'cat_exp_home', name: 'საოჯახო და ტანსაცმელი', type: 'EXPENSE', color: '#8b5cf6', icon: 'home', isArchived: false },
-      { id: 'cat_exp_entertainment', name: 'გართობა და გამოწერები', type: 'EXPENSE', color: '#f97316', icon: 'film', isArchived: false },
-      { id: 'cat_exp_other', name: 'სხვადასხვა ხარჯი', type: 'EXPENSE', color: '#64748b', icon: 'tag', isArchived: false }
+      { id: 'cat_exp_groceries', name: 'სურსათი', type: 'EXPENSE', color: '#2c481f', bgColor: '#dce9cb', textColor: '#2c481f', icon: 'shopping-cart', isArchived: false },
+      { id: 'cat_exp_medical', name: 'სამედიცინო', type: 'EXPENSE', color: '#2a3243', bgColor: '#ddebff', textColor: '#2a3243', icon: 'activity', isArchived: false },
+      { id: 'cat_exp_pharmacy', name: 'აფთიაქი', type: 'EXPENSE', color: '#133819', bgColor: '#dbeeef', textColor: '#133819', icon: 'activity', isArchived: false },
+      { id: 'cat_exp_shipping', name: 'უცხოეთიდან ჩამოტანა', type: 'EXPENSE', color: '#3f4170', bgColor: '#c0e1ff', textColor: '#3f4170', icon: 'package', isArchived: false },
+      { id: 'cat_exp_veg', name: 'ხილ-ბოსტანი', type: 'EXPENSE', color: '#3f4528', bgColor: '#bbe1ba', textColor: '#3f4528', icon: 'shopping-cart', isArchived: false },
+      { id: 'cat_exp_utilities', name: 'კომუნალური', type: 'EXPENSE', color: '#131d38', bgColor: '#bac9e5', textColor: '#131d38', icon: 'zap', isArchived: false },
+      { id: 'cat_exp_mobile', name: 'მობილური', type: 'EXPENSE', color: '#20444f', bgColor: '#ccddcc', textColor: '#20444f', icon: 'phone', isArchived: false },
+      { id: 'cat_exp_household', name: 'საყოფაცხოვრებო', type: 'EXPENSE', color: '#153137', bgColor: '#92bbe0', textColor: '#153137', icon: 'home', isArchived: false },
+      { id: 'cat_exp_parking', name: 'პარკინგი', type: 'EXPENSE', color: '#292e4b', bgColor: '#a3afdc', textColor: '#292e4b', icon: 'map-pin', isArchived: false },
+      { id: 'cat_exp_transport', name: 'ტრანსპორტირება', type: 'EXPENSE', color: '#153a1f', bgColor: '#becead', textColor: '#153a1f', icon: 'truck', isArchived: false },
+      { id: 'cat_exp_bank_fee', name: 'საპაკეტო ტარიფი (ბანკი)', type: 'EXPENSE', color: '#1f1f1f', bgColor: '#e9e8e8', textColor: '#1f1f1f', icon: 'bank', isArchived: false },
+      { id: 'cat_exp_other', name: 'სხვადასხვა', type: 'EXPENSE', color: '#0a53a8', bgColor: '#0a53a8', textColor: '#ffffff', icon: 'tag', isArchived: false },
+      { id: 'cat_exp_tech', name: 'ტექნიკა', type: 'EXPENSE', color: '#b10202', bgColor: '#b10202', textColor: '#ffffff', icon: 'laptop', isArchived: false },
+      { id: 'cat_exp_renovation', name: 'რემონტი', type: 'EXPENSE', color: '#473822', bgColor: '#473822', textColor: '#dedcd8', icon: 'tool', isArchived: false }
     ];
 
     // ოპერაციები
@@ -110,7 +115,7 @@
         type: 'EXPENSE',
         amount: 3220, // 32.20 GEL
         accountId: 'acc_demo_bog_gel',
-        categoryId: 'cat_exp_health',
+        categoryId: 'cat_exp_pharmacy',
         description: 'სააფთიაქო ქსელი PSP',
         bankTxId: 'BOG-POS-1003',
         createdAt: new Date().toISOString()
@@ -144,8 +149,8 @@
         type: 'EXPENSE',
         amount: 5000, // 50.00 GEL
         accountId: 'acc_demo_lib_gel',
-        categoryId: 'cat_exp_utilities',
-        description: 'მაგთიკომი ოპტიკური ინტერნეტი',
+        categoryId: 'cat_exp_mobile',
+        description: 'მაგთიკომი მობილური კავშირი',
         bankTxId: 'LIB-PAY-902',
         createdAt: new Date().toISOString()
       },
@@ -155,7 +160,7 @@
         type: 'INCOME',
         amount: 55000, // 550.00 USD
         accountId: 'acc_demo_tbc_usd',
-        categoryId: 'cat_inc_freelance',
+        categoryId: 'cat_inc_other',
         description: 'საერთაშორისო ფრილანს პროექტის ანაზღაურება',
         bankTxId: 'TBC-WIRE-88',
         createdAt: new Date().toISOString()
@@ -177,7 +182,7 @@
         type: 'EXPENSE',
         amount: 4500, // 45.00 GEL
         accountId: 'acc_demo_bog_gel',
-        categoryId: 'cat_exp_cafe',
+        categoryId: 'cat_exp_groceries',
         description: 'Wolt საკვების მიტანა',
         bankTxId: 'BOG-WOLT-51',
         createdAt: new Date().toISOString()
@@ -200,7 +205,7 @@
         type: 'EXPENSE',
         amount: 1400, // 14.00 USD
         accountId: 'acc_demo_tbc_usd',
-        categoryId: 'cat_exp_entertainment',
+        categoryId: 'cat_exp_other',
         description: 'Netflix & Spotify გამოწერა',
         bankTxId: 'TBC-SUB-201',
         createdAt: new Date().toISOString()
@@ -211,8 +216,8 @@
         type: 'EXPENSE',
         amount: 11000, // 110.00 GEL
         accountId: 'acc_demo_bog_gel',
-        categoryId: 'cat_exp_cafe',
-        description: 'ვახშამი მეგობრებთან ერთად - რესტორანი შავი ლომი',
+        categoryId: 'cat_exp_other',
+        description: 'ვახშამი მეგობრებთან ერთად',
         bankTxId: 'BOG-POS-1014',
         createdAt: new Date().toISOString()
       },
@@ -222,7 +227,7 @@
         type: 'EXPENSE',
         amount: 2500, // 25.00 GEL ნაღდი
         accountId: 'acc_demo_cash_gel',
-        categoryId: 'cat_exp_groceries',
+        categoryId: 'cat_exp_veg',
         description: 'ხილი და ბოსტნეული უბნის მარკეტში',
         createdAt: new Date().toISOString()
       }
@@ -236,13 +241,6 @@
         categoryId: 'cat_exp_groceries',
         currency: 'GEL',
         limitAmount: 70000 // 700.00 GEL
-      },
-      {
-        id: `${monthStr}_cat_exp_cafe_GEL`,
-        month: monthStr,
-        categoryId: 'cat_exp_cafe',
-        currency: 'GEL',
-        limitAmount: 30000 // 300.00 GEL
       },
       {
         id: `${monthStr}_cat_exp_utilities_GEL`,
@@ -259,11 +257,11 @@
         limitAmount: 18000 // 180.00 GEL
       },
       {
-        id: `${monthStr}_cat_exp_entertainment_USD`,
+        id: `${monthStr}_cat_exp_mobile_GEL`,
         month: monthStr,
-        categoryId: 'cat_exp_entertainment',
-        currency: 'USD',
-        limitAmount: 5000 // 50.00 USD
+        categoryId: 'cat_exp_mobile',
+        currency: 'GEL',
+        limitAmount: 5000 // 50.00 GEL
       }
     ];
 
@@ -303,14 +301,14 @@
       { id: 'rule_1', keyword: 'ნიკორა', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
       { id: 'rule_2', keyword: 'აგროჰაბი', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
       { id: 'rule_3', keyword: 'ორი ნაბიჯი', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
-      { id: 'rule_4', keyword: 'psp', categoryId: 'cat_exp_health', matchType: 'CONTAINS' },
-      { id: 'rule_5', keyword: 'ავერსი', categoryId: 'cat_exp_health', matchType: 'CONTAINS' },
+      { id: 'rule_4', keyword: 'psp', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
+      { id: 'rule_5', keyword: 'ავერსი', categoryId: 'cat_exp_pharmacy', matchType: 'CONTAINS' },
       { id: 'rule_6', keyword: 'თელასი', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
-      { id: 'rule_7', keyword: 'მაგთი', categoryId: 'cat_exp_utilities', matchType: 'CONTAINS' },
+      { id: 'rule_7', keyword: 'მაგთი', categoryId: 'cat_exp_mobile', matchType: 'CONTAINS' },
       { id: 'rule_8', keyword: 'gulf', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
       { id: 'rule_9', keyword: 'socar', categoryId: 'cat_exp_transport', matchType: 'CONTAINS' },
-      { id: 'rule_10', keyword: 'wolt', categoryId: 'cat_exp_cafe', matchType: 'CONTAINS' },
-      { id: 'rule_11', keyword: 'glovo', categoryId: 'cat_exp_cafe', matchType: 'CONTAINS' },
+      { id: 'rule_10', keyword: 'wolt', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
+      { id: 'rule_11', keyword: 'glovo', categoryId: 'cat_exp_groceries', matchType: 'CONTAINS' },
       { id: 'rule_12', keyword: 'ხელფას', categoryId: 'cat_inc_salary', matchType: 'CONTAINS' }
     ];
 
