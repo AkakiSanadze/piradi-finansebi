@@ -2,8 +2,11 @@
  * პირადი ფინანსები - Service Worker
  * უზრუნველყოფს ოფლაინ მუშაობას ჰოსტინგის გარემოში.
  * ქეშავს მხოლოდ აპლიკაციის სტატიკურ ფაილებს და არასოდეს მომხმარებლის ამონაწერებს.
+ *
+ * სტრატეგია: Network-First JS/CSS-ისთვის (კოდის ცვლილებები მყისიერად ამოქმედდეს),
+ * Cache-First ვენდორ ბიბლიოთეკებისთვის (იშვიათად იცვლება).
  */
-const CACHE_NAME = 'pf-app-v1';
+const CACHE_NAME = 'pf-app-v2';
 
 const STATIC_ASSETS = [
   './',
@@ -39,6 +42,9 @@ const STATIC_ASSETS = [
   './js/app.js'
 ];
 
+// ვენდორ ფაილები იშვიათად იცვლება — cache-first
+const VENDOR_PATHS = ['/vendor/'];
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -57,17 +63,41 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/**
+ * ვენდორ ბიბლიოთეკებისთვის Cache-First (იშვიათად იცვლება).
+ * ყველა სხვა რესურსისთვის Network-First (კოდის ცვლილებები მყისიერად ჩაიტვირთოს).
+ */
 self.addEventListener('fetch', (event) => {
   // მხოლოდ GET მოთხოვნები
   if (event.request.method !== 'GET') return;
 
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request).then((networkResponse) => {
-        // თუ წარმატებული რესურსია, ვინახავთ ქეშში
+  const url = new URL(event.request.url);
+  const isVendor = VENDOR_PATHS.some(p => url.pathname.includes(p));
+
+  if (isVendor) {
+    // Cache-First ვენდორებისთვის
+    event.respondWith(
+      caches.match(event.request).then((cachedResponse) => {
+        if (cachedResponse) return cachedResponse;
+        return fetch(event.request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+          return networkResponse;
+        });
+      }).catch(() => {
+        if (event.request.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
+      })
+    );
+  } else {
+    // Network-First ყველა სხვა რესურსისთვის (JS, CSS, HTML)
+    event.respondWith(
+      fetch(event.request).then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
           const responseToCache = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => {
@@ -75,12 +105,15 @@ self.addEventListener('fetch', (event) => {
           });
         }
         return networkResponse;
-      });
-    }).catch(() => {
-      // Offline fallback
-      if (event.request.mode === 'navigate') {
-        return caches.match('./index.html');
-      }
-    })
-  );
+      }).catch(() => {
+        // ოფლაინ Fallback — ვცდით ქეშიდან
+        return caches.match(event.request).then((cachedResponse) => {
+          if (cachedResponse) return cachedResponse;
+          if (event.request.mode === 'navigate') {
+            return caches.match('./index.html');
+          }
+        });
+      })
+    );
+  }
 });
