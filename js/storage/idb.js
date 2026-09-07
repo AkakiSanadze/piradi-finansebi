@@ -11,6 +11,49 @@
   const DB_VERSION = 1;
   const STORES = ['accounts', 'transactions', 'categories', 'budgets', 'goals', 'rules', 'metadata'];
 
+  /**
+   * IndexedDB ბაზაში ყველა საჭირო object store-ის შექმნა
+   */
+  function createAllStores(db) {
+    // ანგარიშები
+    if (!db.objectStoreNames.contains('accounts')) {
+      const accStore = db.createObjectStore('accounts', { keyPath: 'id' });
+      accStore.createIndex('bank', 'bank', { unique: false });
+      accStore.createIndex('currency', 'currency', { unique: false });
+    }
+    // ოპერაციები
+    if (!db.objectStoreNames.contains('transactions')) {
+      const txStore = db.createObjectStore('transactions', { keyPath: 'id' });
+      txStore.createIndex('accountId', 'accountId', { unique: false });
+      txStore.createIndex('date', 'date', { unique: false });
+      txStore.createIndex('type', 'type', { unique: false });
+      txStore.createIndex('categoryId', 'categoryId', { unique: false });
+      txStore.createIndex('bankTxId', 'bankTxId', { unique: false });
+      txStore.createIndex('importBatchId', 'importBatchId', { unique: false });
+    }
+    // კატეგორიები
+    if (!db.objectStoreNames.contains('categories')) {
+      db.createObjectStore('categories', { keyPath: 'id' });
+    }
+    // ბიუჯეტები
+    if (!db.objectStoreNames.contains('budgets')) {
+      const bStore = db.createObjectStore('budgets', { keyPath: 'id' });
+      bStore.createIndex('month', 'month', { unique: false });
+    }
+    // დანაზოგის მიზნები
+    if (!db.objectStoreNames.contains('goals')) {
+      db.createObjectStore('goals', { keyPath: 'id' });
+    }
+    // კატეგორიზაციის წესები
+    if (!db.objectStoreNames.contains('rules')) {
+      db.createObjectStore('rules', { keyPath: 'id' });
+    }
+    // მეტამონაცემები (ბოლო ექსპორტი, პარამეტრები)
+    if (!db.objectStoreNames.contains('metadata')) {
+      db.createObjectStore('metadata', { keyPath: 'key' });
+    }
+  }
+
   class StorageEngine {
     constructor() {
       this.mode = 'private'; // 'private' ან 'demo'
@@ -39,44 +82,7 @@
           const req = idbFactory.open(dbName, DB_VERSION);
 
           req.onupgradeneeded = (event) => {
-            const db = event.target.result;
-            // ანგარიშები
-            if (!db.objectStoreNames.contains('accounts')) {
-              const accStore = db.createObjectStore('accounts', { keyPath: 'id' });
-              accStore.createIndex('bank', 'bank', { unique: false });
-              accStore.createIndex('currency', 'currency', { unique: false });
-            }
-            // ოპერაციები
-            if (!db.objectStoreNames.contains('transactions')) {
-              const txStore = db.createObjectStore('transactions', { keyPath: 'id' });
-              txStore.createIndex('accountId', 'accountId', { unique: false });
-              txStore.createIndex('date', 'date', { unique: false });
-              txStore.createIndex('type', 'type', { unique: false });
-              txStore.createIndex('categoryId', 'categoryId', { unique: false });
-              txStore.createIndex('bankTxId', 'bankTxId', { unique: false });
-              txStore.createIndex('importBatchId', 'importBatchId', { unique: false });
-            }
-            // კატეგორიები
-            if (!db.objectStoreNames.contains('categories')) {
-              db.createObjectStore('categories', { keyPath: 'id' });
-            }
-            // ბიუჯეტები
-            if (!db.objectStoreNames.contains('budgets')) {
-              const bStore = db.createObjectStore('budgets', { keyPath: 'id' });
-              bStore.createIndex('month', 'month', { unique: false });
-            }
-            // დანაზოგის მიზნები
-            if (!db.objectStoreNames.contains('goals')) {
-              db.createObjectStore('goals', { keyPath: 'id' });
-            }
-            // კატეგორიზაციის წესები
-            if (!db.objectStoreNames.contains('rules')) {
-              db.createObjectStore('rules', { keyPath: 'id' });
-            }
-            // მეტამონაცემები (ბოლო ექსპორტი, პარამეტრები)
-            if (!db.objectStoreNames.contains('metadata')) {
-              db.createObjectStore('metadata', { keyPath: 'key' });
-            }
+            createAllStores(event.target.result);
           };
 
           req.onsuccess = (event) => {
@@ -91,6 +97,34 @@
             console.warn('IndexedDB დაბლოკილია სხვა ჩანართის მიერ');
           };
         });
+
+        // უსაფრთხოების შემოწმება: თუ ბაზა გაიხსნა, მაგრამ store-ები არ არსებობს
+        // (მაგ. hasPrivateData()-მა შექმნა ცარიელი ბაზა ძველ ვერსიაში),
+        // წავშალოთ და თავიდან შევქმნათ
+        const missingStores = STORES.filter(s => !this.db.objectStoreNames.contains(s));
+        if (missingStores.length > 0) {
+          console.warn('ბაზაში აკლია store-ები, ხელახლა იქმნება:', missingStores);
+          this.db.close();
+          this.db = null;
+
+          // ბაზის წაშლა
+          await new Promise((resolve) => {
+            const delReq = idbFactory.deleteDatabase(dbName);
+            delReq.onsuccess = () => resolve();
+            delReq.onerror = () => resolve(); // მაინც ვაგრძელებთ
+            delReq.onblocked = () => resolve();
+          });
+
+          // ხელახლა გახსნა — ახლა onupgradeneeded აუცილებლად ჩაირთვება
+          this.db = await new Promise((resolve, reject) => {
+            const req = idbFactory.open(dbName, DB_VERSION);
+            req.onupgradeneeded = (event) => {
+              createAllStores(event.target.result);
+            };
+            req.onsuccess = (event) => resolve(event.target.result);
+            req.onerror = (event) => reject(event.target.error);
+          });
+        }
 
         this.isFallback = false;
         return true;
@@ -110,7 +144,8 @@
     }
 
     /**
-     * მოწმდება, არსებობს თუ არა უკვე მომხმარებლის პირადი მონაცემები
+     * მოწმდება, არსებობს თუ არა უკვე მომხმარებლის პირადი მონაცემები.
+     * ყურადღება: არ ქმნის ბაზას თუ ის არ არსებობს!
      */
     static async hasPrivateData() {
       try {
@@ -126,6 +161,17 @@
 
         return await new Promise((resolve) => {
           const req = idbFactory.open('PrivateFinanceDB_private', DB_VERSION);
+
+          req.onupgradeneeded = (event) => {
+            // ბაზა არ არსებობდა ან ძველი ვერსიაა — პირადი მონაცემები არ გვაქვს.
+            // ტრანზაქციის გაუქმება, რომ ცარიელი ბაზა არ შეიქმნას store-ების გარეშე.
+            try {
+              event.target.transaction.abort();
+            } catch (e) {
+              // ზოგიერთ ბრაუზერში abort შეიძლება არ იმუშაოს
+            }
+          };
+
           req.onsuccess = (e) => {
             const db = e.target.result;
             if (!db.objectStoreNames.contains('accounts')) {
@@ -133,18 +179,23 @@
               resolve(false);
               return;
             }
-            const tx = db.transaction(['accounts'], 'readonly');
-            const store = tx.objectStore('accounts');
-            const countReq = store.count();
-            countReq.onsuccess = () => {
-              const count = countReq.result;
-              db.close();
-              resolve(count > 0);
-            };
-            countReq.onerror = () => {
+            try {
+              const tx = db.transaction(['accounts'], 'readonly');
+              const store = tx.objectStore('accounts');
+              const countReq = store.count();
+              countReq.onsuccess = () => {
+                const count = countReq.result;
+                db.close();
+                resolve(count > 0);
+              };
+              countReq.onerror = () => {
+                db.close();
+                resolve(false);
+              };
+            } catch (txErr) {
               db.close();
               resolve(false);
-            };
+            }
           };
           req.onerror = () => resolve(false);
         });
@@ -159,6 +210,10 @@
     async getAll(storeName) {
       if (this.isFallback && this.fallbackEngine) {
         return this.fallbackEngine.getAll(storeName);
+      }
+      // დამცავი შემოწმება: თუ store არ არსებობს, ცარიელ მასივს ვაბრუნებთ
+      if (!this.db || !this.db.objectStoreNames.contains(storeName)) {
+        return [];
       }
       return new Promise((resolve, reject) => {
         const tx = this.db.transaction([storeName], 'readonly');
@@ -176,6 +231,9 @@
       if (this.isFallback && this.fallbackEngine) {
         return this.fallbackEngine.get(storeName, id);
       }
+      if (!this.db || !this.db.objectStoreNames.contains(storeName)) {
+        return null;
+      }
       return new Promise((resolve, reject) => {
         const tx = this.db.transaction([storeName], 'readonly');
         const store = tx.objectStore(storeName);
@@ -191,6 +249,10 @@
     async put(storeName, item) {
       if (this.isFallback && this.fallbackEngine) {
         return this.fallbackEngine.put(storeName, item);
+      }
+      if (!this.db || !this.db.objectStoreNames.contains(storeName)) {
+        console.warn(`Store "${storeName}" არ არსებობს, put გამოტოვდა`);
+        return item;
       }
       return new Promise((resolve, reject) => {
         const tx = this.db.transaction([storeName], 'readwrite');
@@ -208,6 +270,10 @@
       if (!items || items.length === 0) return true;
       if (this.isFallback && this.fallbackEngine) {
         return this.fallbackEngine.putBatch(storeName, items);
+      }
+      if (!this.db || !this.db.objectStoreNames.contains(storeName)) {
+        console.warn(`Store "${storeName}" არ არსებობს, putBatch გამოტოვდა`);
+        return true;
       }
       return new Promise((resolve, reject) => {
         const tx = this.db.transaction([storeName], 'readwrite');
@@ -228,6 +294,9 @@
       if (this.isFallback && this.fallbackEngine) {
         return this.fallbackEngine.delete(storeName, id);
       }
+      if (!this.db || !this.db.objectStoreNames.contains(storeName)) {
+        return true;
+      }
       return new Promise((resolve, reject) => {
         const tx = this.db.transaction([storeName], 'readwrite');
         const store = tx.objectStore(storeName);
@@ -243,6 +312,9 @@
     async clearStore(storeName) {
       if (this.isFallback && this.fallbackEngine) {
         return this.fallbackEngine.clearStore(storeName);
+      }
+      if (!this.db || !this.db.objectStoreNames.contains(storeName)) {
+        return true;
       }
       return new Promise((resolve, reject) => {
         const tx = this.db.transaction([storeName], 'readwrite');
@@ -260,9 +332,13 @@
       if (this.isFallback && this.fallbackEngine) {
         return this.fallbackEngine.clearAll();
       }
+      // მხოლოდ არსებული store-ების გასუფთავება
+      const existingStores = STORES.filter(s => this.db && this.db.objectStoreNames.contains(s));
+      if (existingStores.length === 0) return true;
+
       return new Promise((resolve, reject) => {
-        const tx = this.db.transaction(STORES, 'readwrite');
-        for (const storeName of STORES) {
+        const tx = this.db.transaction(existingStores, 'readwrite');
+        for (const storeName of existingStores) {
           tx.objectStore(storeName).clear();
         }
         tx.oncomplete = () => resolve(true);
@@ -286,6 +362,10 @@
       }
       return new Promise((resolve) => {
         const req = idbFactory.open('PrivateFinanceDB_demo', DB_VERSION);
+        req.onupgradeneeded = (event) => {
+          // თუ დემო ბაზა არ არსებობდა, შევქმნათ store-ები (ცარიელი ბაზის თავიდან ასაცილებლად)
+          createAllStores(event.target.result);
+        };
         req.onsuccess = (e) => {
           const db = e.target.result;
           const storeNames = Array.from(db.objectStoreNames);
@@ -319,13 +399,22 @@
         return this.fallbackEngine.exportAll();
       }
       const data = {};
-      const tx = this.db.transaction(STORES, 'readonly');
-      for (const s of STORES) {
+      const existingStores = STORES.filter(s => this.db && this.db.objectStoreNames.contains(s));
+      if (existingStores.length === 0) {
+        for (const s of STORES) data[s] = [];
+        return data;
+      }
+      const tx = this.db.transaction(existingStores, 'readonly');
+      for (const s of existingStores) {
         data[s] = await new Promise((res, rej) => {
           const req = tx.objectStore(s).getAll();
           req.onsuccess = () => res(req.result || []);
           req.onerror = () => rej(req.error);
         });
+      }
+      // არსებული store-ების გარეშე ცარიელი მასივი
+      for (const s of STORES) {
+        if (!data[s]) data[s] = [];
       }
       return data;
     }
@@ -337,9 +426,14 @@
       if (this.isFallback && this.fallbackEngine) {
         return this.fallbackEngine.importAll(data);
       }
+      const existingStores = STORES.filter(s => this.db && this.db.objectStoreNames.contains(s));
+      if (existingStores.length === 0) {
+        console.warn('ბაზაში store-ები არ არსებობს, იმპორტი ვერ განხორციელდა');
+        return false;
+      }
       return new Promise((resolve, reject) => {
-        const tx = this.db.transaction(STORES, 'readwrite');
-        for (const s of STORES) {
+        const tx = this.db.transaction(existingStores, 'readwrite');
+        for (const s of existingStores) {
           const store = tx.objectStore(s);
           store.clear();
           if (Array.isArray(data[s])) {
