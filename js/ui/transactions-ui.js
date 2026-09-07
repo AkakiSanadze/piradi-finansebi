@@ -291,8 +291,8 @@
               </div>
 
               <!-- Transfer Destination (Hidden for Income/Expense) -->
-              <div id="group-transfer-fields" style="display: none; background-color: var(--color-transfer-subtle); padding: 12px; border-radius: var(--radius-md); margin-bottom: 16px;">
-                <div class="form-group">
+              <div id="group-transfer-fields" style="display: none; background-color: var(--color-transfer-subtle); padding: 12px 14px; border-radius: var(--radius-md); margin-bottom: 12px; border: 1px solid rgba(99, 102, 241, 0.15);">
+                <div class="form-group" style="margin-bottom: 10px;">
                   <label class="form-label">მიმღები ანგარიში</label>
                   <select id="tx-to-account" class="form-select">
                     <option value="">აირჩიეთ მიმღები ანგარიში...</option>
@@ -300,21 +300,21 @@
                   </select>
                 </div>
 
-                <div class="form-row" id="row-cross-currency" style="display: none;">
-                  <div class="form-group">
-                    <label class="form-label">მიღებული თანხა (მეორე ვალუტაში)</label>
+                <div id="row-cross-currency" style="display: none;">
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; align-items: end;">
+                    <label class="form-label" id="label-to-amount" style="margin-bottom: 0;">მიღებული თანხა (GEL)</label>
+                    <label class="form-label" style="margin-bottom: 0;">საკომისიო (თუ არის)</label>
                     <input type="text" id="tx-to-amount" class="form-input" inputmode="decimal" placeholder="0.00">
-                    <div class="form-helper">სხვადასხვა ვალუტის შემთხვევაში მიუთითეთ მიღებული თანხა</div>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label">საკომისიო (თუ არის)</label>
                     <input type="text" id="tx-transfer-fee" class="form-input" inputmode="decimal" placeholder="0.00">
+                  </div>
+                  <div class="form-helper" id="helper-to-amount" style="margin-top: 6px;">
+                    მეორე ვალუტაში მიღებული თანხა
                   </div>
                 </div>
               </div>
 
               <!-- Category (Hidden for Transfer) -->
-              <div class="form-group" id="group-category">
+              <div class="form-group" id="group-category" style="margin-bottom: 12px;">
                 <label class="form-label" id="label-category">ხარჯის კატეგორია</label>
                 <select id="tx-category" class="form-select">
                   <option value="">აირჩიეთ ხარჯის კატეგორია...</option>
@@ -323,15 +323,23 @@
               </div>
 
               <!-- Description -->
-              <div class="form-group">
+              <div class="form-group" style="margin-bottom: 12px;">
                 <label class="form-label">აღწერა / დანიშნულება</label>
-                <textarea id="tx-description" class="form-input" rows="2" placeholder="მაგ: სასურსათო მაღაზია, ხელფასი..." style="resize: vertical;"></textarea>
+                <input type="text" id="tx-description" class="form-input" placeholder="მაგ: სასურსათო მაღაზია, ხელფასი...">
               </div>
 
-              <!-- Bank Tx ID (Optional) -->
-              <div class="form-group">
-                <label class="form-label">დოკუმენტის N / საბანკო ID (არასავალდებულო)</label>
-                <input type="text" id="tx-bank-id" class="form-input" placeholder="მაგ: BOG-TX-101">
+              <!-- Optional Bank Tx ID Collapsible -->
+              <div style="margin-bottom: 6px;">
+                <button type="button" id="btn-toggle-extra-fields" style="background: none; border: none; color: var(--color-primary); font-size: 13px; font-weight: 600; cursor: pointer; padding: 4px 0; display: inline-flex; align-items: center; gap: 6px;">
+                  <span id="icon-toggle-extra" style="display: inline-block; transition: transform 0.2s; font-size: 10px;">▶</span>
+                  <span>დამატებითი პარამეტრები (საბანკო ID / დოკუმენტის N)</span>
+                </button>
+                <div id="group-extra-fields" style="display: none; margin-top: 8px;">
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label">დოკუმენტის N / საბანკო ID (არასავალდებულო)</label>
+                    <input type="text" id="tx-bank-id" class="form-input" placeholder="მაგ: BOG-TX-101">
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -470,6 +478,31 @@
     });
   }
 
+  function checkCrossCurrency() {
+    const state = global.PFApp.state;
+    if (!state) return;
+    const fromAccId = document.getElementById('tx-account')?.value;
+    const toAccId = document.getElementById('tx-to-account')?.value;
+    const fromAcc = state.accounts.find(a => a.id === fromAccId);
+    const toAcc = state.accounts.find(a => a.id === toAccId);
+    const crossRow = document.getElementById('row-cross-currency');
+    const labelToAmount = document.getElementById('label-to-amount');
+    const helperToAmount = document.getElementById('helper-to-amount');
+    if (crossRow) {
+      if (fromAcc && toAcc && fromAcc.currency !== toAcc.currency) {
+        crossRow.style.display = 'block';
+        if (labelToAmount) {
+          labelToAmount.textContent = `მიღებული თანხა (${toAcc.currency})`;
+        }
+        if (helperToAmount) {
+          helperToAmount.textContent = `კონვერტაციით მიღებული ${toAcc.currency}`;
+        }
+      } else {
+        crossRow.style.display = 'none';
+      }
+    }
+  }
+
   function bindModalEvents() {
     const state = global.PFApp.state;
     if (!state) return;
@@ -490,22 +523,21 @@
     });
 
     // Cross-Currency Checker on Account Change
-    const checkCrossCurrency = () => {
-      const fromAccId = document.getElementById('tx-account')?.value;
-      const toAccId = document.getElementById('tx-to-account')?.value;
-      const fromAcc = state.accounts.find(a => a.id === fromAccId);
-      const toAcc = state.accounts.find(a => a.id === toAccId);
-      const crossRow = document.getElementById('row-cross-currency');
-      if (crossRow) {
-        if (fromAcc && toAcc && fromAcc.currency !== toAcc.currency) {
-          crossRow.style.display = 'grid';
-        } else {
-          crossRow.style.display = 'none';
-        }
-      }
-    };
     document.getElementById('tx-account')?.addEventListener('change', checkCrossCurrency);
     document.getElementById('tx-to-account')?.addEventListener('change', checkCrossCurrency);
+
+    // Toggle optional extra fields
+    document.getElementById('btn-toggle-extra-fields')?.addEventListener('click', () => {
+      const extraGroup = document.getElementById('group-extra-fields');
+      const extraIcon = document.getElementById('icon-toggle-extra');
+      if (extraGroup) {
+        const isHidden = extraGroup.style.display === 'none';
+        extraGroup.style.display = isHidden ? 'block' : 'none';
+        if (extraIcon) {
+          extraIcon.style.transform = isHidden ? 'rotate(90deg)' : 'rotate(0deg)';
+        }
+      }
+    });
 
     // Save Transaction Form Submit
     document.getElementById('form-transaction')?.addEventListener('submit', async (e) => {
@@ -610,7 +642,12 @@
     const labelAccount = document.getElementById('label-account');
     const labelCategory = document.getElementById('label-category');
 
-    if (groupTransfer) groupTransfer.style.display = (type === 'TRANSFER') ? 'block' : 'none';
+    if (groupTransfer) {
+      groupTransfer.style.display = (type === 'TRANSFER') ? 'block' : 'none';
+      if (type === 'TRANSFER') {
+        checkCrossCurrency();
+      }
+    }
     if (groupCat) groupCat.style.display = (type === 'TRANSFER') ? 'none' : 'block';
     if (labelAccount) {
       if (type === 'TRANSFER') labelAccount.textContent = 'გადამრიცხველი ანგარიში';
@@ -707,7 +744,18 @@
     if (txDescriptionEl) txDescriptionEl.value = existingTx ? (existingTx.description || '') : '';
     if (txBankIdEl) txBankIdEl.value = existingTx ? (existingTx.bankTxId || '') : '';
 
+    const extraGroup = document.getElementById('group-extra-fields');
+    const extraIcon = document.getElementById('icon-toggle-extra');
+    if (existingTx && existingTx.bankTxId) {
+      if (extraGroup) extraGroup.style.display = 'block';
+      if (extraIcon) extraIcon.style.transform = 'rotate(90deg)';
+    } else {
+      if (extraGroup) extraGroup.style.display = 'none';
+      if (extraIcon) extraIcon.style.transform = 'rotate(0deg)';
+    }
+
     setTransactionModalType(type, existingTx ? existingTx.categoryId : null);
+    checkCrossCurrency();
     Components.openModal('modal-transaction');
 
     setTimeout(() => {

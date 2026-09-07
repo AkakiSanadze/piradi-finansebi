@@ -6,11 +6,20 @@
  * სტრატეგია: Network-First JS/CSS-ისთვის (კოდის ცვლილებები მყისიერად ამოქმედდეს),
  * Cache-First ვენდორ ბიბლიოთეკებისთვის (იშვიათად იცვლება).
  */
-const CACHE_NAME = 'pf-app-v13';
+const CACHE_NAME = 'pf-app-v15';
 
 const STATIC_ASSETS = [
   './',
   './index.html',
+  './favicon.ico',
+  './favicon.svg',
+  './apple-touch-icon.png',
+  './icons/icon-16.png',
+  './icons/icon-32.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-192.png',
+  './icons/icon-maskable-512.png',
   './manifest.webmanifest',
   './css/main.css',
   './css/components.css',
