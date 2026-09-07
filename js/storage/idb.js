@@ -1,0 +1,329 @@
+/**
+ * პირადი ფინანსები - IndexedDB Storage Engine
+ * უზრუნველყოფს 100% ლოკალურ, პრივატულ შენახვას ბრაუზერში.
+ * დემო და პირადი მონაცემები ინახება ფიზიკურად იზოლირებულ ბაზებში:
+ *   - PrivateFinanceDB_private (მომხმარებლის პირადი მონაცემები)
+ *   - PrivateFinanceDB_demo (დემო მონაცემები)
+ */
+(function (global) {
+  'use strict';
+
+  const DB_VERSION = 1;
+  const STORES = ['accounts', 'transactions', 'categories', 'budgets', 'goals', 'rules', 'metadata'];
+
+  class StorageEngine {
+    constructor() {
+      this.mode = 'private'; // 'private' ან 'demo'
+      this.db = null;
+      this.isFallback = false;
+      this.fallbackEngine = null;
+    }
+
+    /**
+     * არჩევს სამუშაო რეჟიმს ('private' ან 'demo') და ინიციალიზებს შესაბამის ბაზას
+     */
+    async init(mode = 'private') {
+      this.mode = mode;
+      const dbName = mode === 'demo' ? 'PrivateFinanceDB_demo' : 'PrivateFinanceDB_private';
+
+      // ვამოწმებთ, აქვს თუ არა ბრაუზერს IndexedDB მხარდაჭერა
+      const idbFactory = typeof window !== 'undefined' ? window.indexedDB : (typeof indexedDB !== 'undefined' ? indexedDB : null);
+
+      if (!idbFactory) {
+        console.warn('IndexedDB არ არის ხელმისაწვდომი, ერთვება სათადარიგო საცავი');
+        return this.useFallback(mode);
+      }
+
+      try {
+        this.db = await new Promise((resolve, reject) => {
+          const req = idbFactory.open(dbName, DB_VERSION);
+
+          req.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            // ანგარიშები
+            if (!db.objectStoreNames.contains('accounts')) {
+              const accStore = db.createObjectStore('accounts', { keyPath: 'id' });
+              accStore.createIndex('bank', 'bank', { unique: false });
+              accStore.createIndex('currency', 'currency', { unique: false });
+            }
+            // ოპერაციები
+            if (!db.objectStoreNames.contains('transactions')) {
+              const txStore = db.createObjectStore('transactions', { keyPath: 'id' });
+              txStore.createIndex('accountId', 'accountId', { unique: false });
+              txStore.createIndex('date', 'date', { unique: false });
+              txStore.createIndex('type', 'type', { unique: false });
+              txStore.createIndex('categoryId', 'categoryId', { unique: false });
+              txStore.createIndex('bankTxId', 'bankTxId', { unique: false });
+              txStore.createIndex('importBatchId', 'importBatchId', { unique: false });
+            }
+            // კატეგორიები
+            if (!db.objectStoreNames.contains('categories')) {
+              db.createObjectStore('categories', { keyPath: 'id' });
+            }
+            // ბიუჯეტები
+            if (!db.objectStoreNames.contains('budgets')) {
+              const bStore = db.createObjectStore('budgets', { keyPath: 'id' });
+              bStore.createIndex('month', 'month', { unique: false });
+            }
+            // დანაზოგის მიზნები
+            if (!db.objectStoreNames.contains('goals')) {
+              db.createObjectStore('goals', { keyPath: 'id' });
+            }
+            // კატეგორიზაციის წესები
+            if (!db.objectStoreNames.contains('rules')) {
+              db.createObjectStore('rules', { keyPath: 'id' });
+            }
+            // მეტამონაცემები (ბოლო ექსპორტი, პარამეტრები)
+            if (!db.objectStoreNames.contains('metadata')) {
+              db.createObjectStore('metadata', { keyPath: 'key' });
+            }
+          };
+
+          req.onsuccess = (event) => {
+            resolve(event.target.result);
+          };
+
+          req.onerror = (event) => {
+            reject(event.target.error);
+          };
+
+          req.onblocked = () => {
+            console.warn('IndexedDB დაბლოკილია სხვა ჩანართის მიერ');
+          };
+        });
+
+        this.isFallback = false;
+        return true;
+      } catch (err) {
+        console.warn('IndexedDB ინიციალიზაციის შეცდომა (file:// ან პირადი რეჟიმი):', err);
+        return this.useFallback(mode);
+      }
+    }
+
+    useFallback(mode) {
+      this.isFallback = true;
+      const FallbackClass = (global.PFApp && global.PFApp.MemoryStorageEngine) || (typeof require !== 'undefined' ? require('./memory-fallback.js') : null);
+      if (FallbackClass) {
+        this.fallbackEngine = new FallbackClass(`pf_${mode}_`);
+      }
+      return true;
+    }
+
+    /**
+     * მოწმდება, არსებობს თუ არა უკვე მომხმარებლის პირადი მონაცემები
+     */
+    static async hasPrivateData() {
+      try {
+        const idbFactory = typeof window !== 'undefined' ? window.indexedDB : null;
+        if (!idbFactory) {
+          const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('pf_private_data') : null;
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return (parsed.accounts && parsed.accounts.length > 0) || (parsed.transactions && parsed.transactions.length > 0);
+          }
+          return false;
+        }
+
+        return await new Promise((resolve) => {
+          const req = idbFactory.open('PrivateFinanceDB_private', DB_VERSION);
+          req.onsuccess = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains('accounts')) {
+              db.close();
+              resolve(false);
+              return;
+            }
+            const tx = db.transaction(['accounts'], 'readonly');
+            const store = tx.objectStore('accounts');
+            const countReq = store.count();
+            countReq.onsuccess = () => {
+              const count = countReq.result;
+              db.close();
+              resolve(count > 0);
+            };
+            countReq.onerror = () => {
+              db.close();
+              resolve(false);
+            };
+          };
+          req.onerror = () => resolve(false);
+        });
+      } catch (e) {
+        return false;
+      }
+    }
+
+    /**
+     * ამოიღებს ყველა ჩანაწერს მოცემული ცხრილიდან
+     */
+    async getAll(storeName) {
+      if (this.isFallback && this.fallbackEngine) {
+        return this.fallbackEngine.getAll(storeName);
+      }
+      return new Promise((resolve, reject) => {
+        const tx = this.db.transaction([storeName], 'readonly');
+        const store = tx.objectStore(storeName);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    /**
+     * ამოიღებს ერთ კონკრეტულ ჩანაწერს ID-ით
+     */
+    async get(storeName, id) {
+      if (this.isFallback && this.fallbackEngine) {
+        return this.fallbackEngine.get(storeName, id);
+      }
+      return new Promise((resolve, reject) => {
+        const tx = this.db.transaction([storeName], 'readonly');
+        const store = tx.objectStore(storeName);
+        const req = store.get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    /**
+     * ჩაწერს ან ანახლებს ჩანაწერს (Insert / Update)
+     */
+    async put(storeName, item) {
+      if (this.isFallback && this.fallbackEngine) {
+        return this.fallbackEngine.put(storeName, item);
+      }
+      return new Promise((resolve, reject) => {
+        const tx = this.db.transaction([storeName], 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.put(item);
+        req.onsuccess = () => resolve(item);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    /**
+     * ატომური პაკეტური ჩაწერა (ერთ ტრანზაქციაში)
+     */
+    async putBatch(storeName, items) {
+      if (!items || items.length === 0) return true;
+      if (this.isFallback && this.fallbackEngine) {
+        return this.fallbackEngine.putBatch(storeName, items);
+      }
+      return new Promise((resolve, reject) => {
+        const tx = this.db.transaction([storeName], 'readwrite');
+        const store = tx.objectStore(storeName);
+        for (const item of items) {
+          store.put(item);
+        }
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(new Error('ტრანზაქცია გაუქმდა'));
+      });
+    }
+
+    /**
+     * წაშლის ჩანაწერს ID-ით
+     */
+    async delete(storeName, id) {
+      if (this.isFallback && this.fallbackEngine) {
+        return this.fallbackEngine.delete(storeName, id);
+      }
+      return new Promise((resolve, reject) => {
+        const tx = this.db.transaction([storeName], 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.delete(id);
+        req.onsuccess = () => resolve(true);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    /**
+     * ასუფთავებს მოცემულ ცხრილს
+     */
+    async clearStore(storeName) {
+      if (this.isFallback && this.fallbackEngine) {
+        return this.fallbackEngine.clearStore(storeName);
+      }
+      return new Promise((resolve, reject) => {
+        const tx = this.db.transaction([storeName], 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.clear();
+        req.onsuccess = () => resolve(true);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    /**
+     * სრულად შლის ყველა მონაცემს მიმდინარე ბაზიდან
+     */
+    async clearAllData() {
+      if (this.isFallback && this.fallbackEngine) {
+        return this.fallbackEngine.clearAll();
+      }
+      return new Promise((resolve, reject) => {
+        const tx = this.db.transaction(STORES, 'readwrite');
+        for (const storeName of STORES) {
+          tx.objectStore(storeName).clear();
+        }
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    /**
+     * სრული მონაცემების ექსპორტი JSON ფორმატში
+     */
+    async exportAll() {
+      if (this.isFallback && this.fallbackEngine) {
+        return this.fallbackEngine.exportAll();
+      }
+      const data = {};
+      const tx = this.db.transaction(STORES, 'readonly');
+      for (const s of STORES) {
+        data[s] = await new Promise((res, rej) => {
+          const req = tx.objectStore(s).getAll();
+          req.onsuccess = () => res(req.result || []);
+          req.onerror = () => rej(req.error);
+        });
+      }
+      return data;
+    }
+
+    /**
+     * ატომური იმპორტი და აღდგენა ("ყველაფერი ან არაფერი")
+     */
+    async importAll(data) {
+      if (this.isFallback && this.fallbackEngine) {
+        return this.fallbackEngine.importAll(data);
+      }
+      return new Promise((resolve, reject) => {
+        const tx = this.db.transaction(STORES, 'readwrite');
+        for (const s of STORES) {
+          const store = tx.objectStore(s);
+          store.clear();
+          if (Array.isArray(data[s])) {
+            for (const item of data[s]) {
+              store.put(item);
+            }
+          }
+        }
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(new Error('მონაცემთა აღდგენა გაუქმდა შეცდომის გამო'));
+      });
+    }
+  }
+
+  const Storage = {
+    StorageEngine,
+    STORES
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = Storage;
+  }
+  if (typeof global !== 'undefined') {
+    global.PFApp = global.PFApp || {};
+    global.PFApp.Storage = Storage;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

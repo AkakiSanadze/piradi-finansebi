@@ -1,0 +1,569 @@
+/**
+ * პირადი ფინანსები - Transactions UI View & Management
+ */
+(function (global) {
+  'use strict';
+
+  const Money = global.PFApp.Money;
+  const Components = global.PFApp.Components;
+  const Models = global.PFApp.Models;
+
+  let currentFilters = {
+    search: '',
+    month: '',
+    accountId: '',
+    type: '',
+    currency: '',
+    categoryId: ''
+  };
+
+  let selectedTxIds = new Set();
+  let editingTxId = null;
+
+  function renderTransactions() {
+    const state = global.PFApp.state;
+    const container = document.getElementById('tab-transactions');
+    if (!container || !state) return;
+
+    const categories = state.categories.filter(c => !c.isArchived);
+    const accounts = state.accounts;
+
+    container.innerHTML = `
+      <div class="card" style="margin-bottom: 16px;">
+        <div class="card-header" style="flex-wrap: wrap; gap: 10px;">
+          <h2 class="card-title">ოპერაციების ჟურნალი</h2>
+          <button class="btn btn-primary btn-sm" id="btn-open-new-tx">
+            ${Components.renderIcon('plus', 16)} ახალი ოპერაცია
+          </button>
+        </div>
+
+        <!-- Filter Controls -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px;">
+          <input type="text" id="tx-filter-search" class="form-input" placeholder="ძიება აღწერით, ID-ით..." value="${Components.escapeHtml(currentFilters.search)}">
+          
+          <select id="tx-filter-type" class="form-select">
+            <option value="">ყველა ტიპი</option>
+            <option value="EXPENSE" ${currentFilters.type === 'EXPENSE' ? 'selected' : ''}>ხარჯი</option>
+            <option value="INCOME" ${currentFilters.type === 'INCOME' ? 'selected' : ''}>შემოსავალი</option>
+            <option value="TRANSFER" ${currentFilters.type === 'TRANSFER' ? 'selected' : ''}>გადარიცხვა</option>
+          </select>
+
+          <select id="tx-filter-account" class="form-select">
+            <option value="">ყველა ანგარიში</option>
+            ${accounts.map(a => `<option value="${a.id}" ${currentFilters.accountId === a.id ? 'selected' : ''}>${Components.escapeHtml(a.name)} (${a.currency})</option>`).join('')}
+          </select>
+
+          <select id="tx-filter-currency" class="form-select">
+            <option value="">ყველა ვალუტა</option>
+            <option value="GEL" ${currentFilters.currency === 'GEL' ? 'selected' : ''}>ლარი (GEL)</option>
+            <option value="USD" ${currentFilters.currency === 'USD' ? 'selected' : ''}>დოლარი (USD)</option>
+          </select>
+
+          <select id="tx-filter-category" class="form-select">
+            <option value="">ყველა კატეგორია</option>
+            ${categories.map(c => `<option value="${c.id}" ${currentFilters.categoryId === c.id ? 'selected' : ''}>${Components.escapeHtml(c.name)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <!-- Batch Bar (appears when items are selected) -->
+      <div id="batch-category-bar" class="batch-bar" style="display: ${selectedTxIds.size > 0 ? 'flex' : 'none'};">
+        <div style="font-weight: 600; font-size: 13.5px;">
+          <span id="batch-selected-count">${selectedTxIds.size}</span> მონიშნულია
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <select id="batch-category-select" class="form-select" style="min-height: 36px; padding: 4px 8px; width: auto;">
+            <option value="">კატეგორიის შერჩევა...</option>
+            ${categories.map(c => `<option value="${c.id}">${Components.escapeHtml(c.name)}</option>`).join('')}
+          </select>
+          <button class="btn btn-primary btn-sm" id="btn-batch-apply">მინიჭება</button>
+          <button class="btn btn-secondary btn-sm" id="btn-batch-clear">გაუქმება</button>
+        </div>
+      </div>
+
+      <!-- Transactions List -->
+      <div id="transactions-list-container">
+        ${renderTransactionListItems()}
+      </div>
+
+      <!-- Transaction Modal -->
+      ${renderTransactionModal()}
+    `;
+
+    bindTransactionEvents();
+  }
+
+  function getFilteredTransactions() {
+    const state = global.PFApp.state;
+    if (!state) return [];
+
+    const accountsMap = new Map(state.accounts.map(a => [a.id, a]));
+
+    return state.transactions.filter(tx => {
+      if (tx.isArchived) return false;
+
+      // ძიება
+      if (currentFilters.search) {
+        const query = currentFilters.search.toLowerCase();
+        const descMatch = (tx.description || '').toLowerCase().includes(query);
+        const bankIdMatch = (tx.bankTxId || '').toLowerCase().includes(query);
+        const amountMatch = (tx.amount / 100).toString().includes(query);
+        if (!descMatch && !bankIdMatch && !amountMatch) return false;
+      }
+
+      // ტიპი
+      if (currentFilters.type && tx.type !== currentFilters.type) {
+        return false;
+      }
+
+      // ანგარიში
+      if (currentFilters.accountId && tx.accountId !== currentFilters.accountId && tx.toAccountId !== currentFilters.accountId) {
+        return false;
+      }
+
+      // ვალუტა
+      if (currentFilters.currency) {
+        const acc = accountsMap.get(tx.accountId);
+        if (!acc || acc.currency !== currentFilters.currency) return false;
+      }
+
+      // კატეგორია
+      if (currentFilters.categoryId && tx.categoryId !== currentFilters.categoryId) {
+        return false;
+      }
+
+      return true;
+    });
+  }
+
+  function renderTransactionListItems() {
+    const state = global.PFApp.state;
+    const filtered = getFilteredTransactions();
+
+    if (filtered.length === 0) {
+      return `
+        <div class="card" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+          ${Components.renderIcon('search', 32)}
+          <div style="margin-top: 10px; font-weight: 600;">ოპერაციები არ მოიძებნა</div>
+          <div style="font-size: 13px; margin-top: 4px;">შეცვალეთ ფილტრები ან დაამატეთ ახალი ოპერაცია</div>
+        </div>
+      `;
+    }
+
+    const categoriesMap = new Map(state.categories.map(c => [c.id, c]));
+    const accountsMap = new Map(state.accounts.map(a => [a.id, a]));
+
+    return `
+      <div class="tx-list">
+        ${filtered.map(tx => {
+          const acc = accountsMap.get(tx.accountId) || { name: 'ანგარიში', currency: 'GEL' };
+          const toAcc = tx.toAccountId ? accountsMap.get(tx.toAccountId) : null;
+          const cat = categoriesMap.get(tx.categoryId) || { name: tx.type === 'TRANSFER' ? 'გადარიცხვა' : 'სხვადასხვა', color: '#64748b', icon: 'tag' };
+          const isSelected = selectedTxIds.has(tx.id);
+
+          let sign = '-';
+          let amountClass = 'expense';
+          let iconName = 'arrow-down-left';
+          let iconBg = 'var(--color-expense-subtle)';
+          let iconColor = 'var(--color-expense)';
+
+          if (tx.type === 'INCOME') {
+            sign = '+';
+            amountClass = 'income';
+            iconName = 'arrow-up-right';
+            iconBg = 'var(--color-income-subtle)';
+            iconColor = 'var(--color-income)';
+          } else if (tx.type === 'TRANSFER') {
+            sign = '⇄ ';
+            amountClass = 'transfer';
+            iconName = 'repeat';
+            iconBg = 'var(--color-transfer-subtle)';
+            iconColor = 'var(--color-transfer)';
+          }
+
+          const transferDetails = toAcc
+            ? `${Components.escapeHtml(acc.name)} ➔ ${Components.escapeHtml(toAcc.name)}${tx.toAmount ? ` (${Money.format(tx.toAmount, toAcc.currency)})` : ''}`
+            : Components.escapeHtml(acc.name);
+
+          return `
+            <div class="tx-item" data-id="${tx.id}">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <input type="checkbox" class="tx-select-checkbox" data-id="${tx.id}" ${isSelected ? 'checked' : ''} style="width: 18px; height: 18px; cursor: pointer;">
+                
+                <div class="tx-icon-wrapper" style="background-color: ${iconBg}; color: ${iconColor};">
+                  ${Components.renderIcon(iconName, 20)}
+                </div>
+
+                <div class="tx-details">
+                  <span class="tx-desc">${Components.escapeHtml(tx.description || cat.name)}</span>
+                  <div class="tx-meta">
+                    <span>${tx.date}</span>
+                    <span>•</span>
+                    <span style="font-weight: 500;">${transferDetails}</span>
+                    ${tx.categoryId ? `<span>•</span><span class="badge" style="background-color: ${cat.color}20; color: ${cat.color};">${Components.escapeHtml(cat.name)}</span>` : ''}
+                    ${tx.bankTxId ? `<span>•</span><span style="font-size: 11px; color: var(--text-muted);">#${Components.escapeHtml(tx.bankTxId)}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+
+              <div class="tx-right">
+                <span class="tx-amount ${amountClass}">
+                  ${sign}${Money.format(tx.amount, acc.currency)}
+                </span>
+                <div style="display: flex; gap: 4px; margin-top: 2px;">
+                  <button class="btn-icon btn-edit-tx" data-id="${tx.id}" title="რედაქტირება" style="width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 4px;">
+                    ${Components.renderIcon('edit', 14)}
+                  </button>
+                  <button class="btn-icon btn-delete-tx" data-id="${tx.id}" title="წაშლა" style="width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 4px; color: var(--color-expense);">
+                    ${Components.renderIcon('trash', 14)}
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderTransactionModal() {
+    const state = global.PFApp.state;
+    const accounts = state ? state.accounts.filter(a => !a.isArchived) : [];
+    const categories = state ? state.categories.filter(c => !c.isArchived) : [];
+    const today = Models.getLocalDateString();
+
+    return `
+      <div id="modal-transaction" class="modal-overlay">
+        <div class="modal-dialog">
+          <div class="modal-header">
+            <h3 class="modal-title" id="modal-tx-title">ახალი ოპერაცია</h3>
+            <button class="modal-close" id="btn-close-tx-modal">${Components.renderIcon('x', 20)}</button>
+          </div>
+
+          <form id="form-transaction">
+            <div class="modal-body">
+              <input type="hidden" id="tx-id" value="">
+
+              <!-- Type Select -->
+              <div class="form-group">
+                <label class="form-label">ოპერაციის ტიპი</label>
+                <div style="display: flex; gap: 8px;">
+                  <button type="button" class="btn btn-secondary tx-type-btn active" data-type="EXPENSE" style="flex: 1;">ხარჯი</button>
+                  <button type="button" class="btn btn-secondary tx-type-btn" data-type="INCOME" style="flex: 1;">შემოსავალი</button>
+                  <button type="button" class="btn btn-secondary tx-type-btn" data-type="TRANSFER" style="flex: 1;">გადარიცხვა</button>
+                </div>
+                <input type="hidden" id="tx-type" value="EXPENSE">
+              </div>
+
+              <!-- Date & Amount -->
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">თარიღი</label>
+                  <input type="date" id="tx-date" class="form-input" value="${today}" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">თანხა</label>
+                  <input type="text" id="tx-amount" class="form-input" inputmode="decimal" placeholder="0.00" required>
+                </div>
+              </div>
+
+              <!-- Account -->
+              <div class="form-group" id="group-account">
+                <label class="form-label" id="label-account">ანგარიში</label>
+                <select id="tx-account" class="form-select" required>
+                  <option value="">აირჩიეთ ანგარიში...</option>
+                  ${accounts.map(a => `<option value="${a.id}" data-currency="${a.currency}">${Components.escapeHtml(a.name)} (${a.currency})</option>`).join('')}
+                </select>
+              </div>
+
+              <!-- Transfer Destination (Hidden for Income/Expense) -->
+              <div id="group-transfer-fields" style="display: none; background-color: var(--color-transfer-subtle); padding: 12px; border-radius: var(--radius-md); margin-bottom: 16px;">
+                <div class="form-group">
+                  <label class="form-label">მიმღები ანგარიში</label>
+                  <select id="tx-to-account" class="form-select">
+                    <option value="">აირჩიეთ მიმღები ანგარიში...</option>
+                    ${accounts.map(a => `<option value="${a.id}" data-currency="${a.currency}">${Components.escapeHtml(a.name)} (${a.currency})</option>`).join('')}
+                  </select>
+                </div>
+
+                <div class="form-row" id="row-cross-currency" style="display: none;">
+                  <div class="form-group">
+                    <label class="form-label">მიღებული თანხა (მეორე ვალუტაში)</label>
+                    <input type="text" id="tx-to-amount" class="form-input" inputmode="decimal" placeholder="0.00">
+                    <div class="form-helper">სხვადასხვა ვალუტის შემთხვევაში მიუთითეთ მიღებული თანხა</div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">საკომისიო (თუ არის)</label>
+                    <input type="text" id="tx-transfer-fee" class="form-input" inputmode="decimal" placeholder="0.00">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Category (Hidden for Transfer) -->
+              <div class="form-group" id="group-category">
+                <label class="form-label">კატეგორია</label>
+                <select id="tx-category" class="form-select">
+                  <option value="">აირჩიეთ კატეგორია...</option>
+                  ${categories.map(c => `<option value="${c.id}">${Components.escapeHtml(c.name)} (${c.type === 'EXPENSE' ? 'ხარჯი' : 'შემოსავალი'})</option>`).join('')}
+                </select>
+              </div>
+
+              <!-- Description -->
+              <div class="form-group">
+                <label class="form-label">აღწერა / დანიშნულება</label>
+                <input type="text" id="tx-description" class="form-input" placeholder="მაგ: სასურსათო მაღაზია, ხელფასი...">
+              </div>
+
+              <!-- Bank Tx ID (Optional) -->
+              <div class="form-group">
+                <label class="form-label">დოკუმენტის N / საბანკო ID (არასავალდებულო)</label>
+                <input type="text" id="tx-bank-id" class="form-input" placeholder="მაგ: BOG-TX-101">
+              </div>
+            </div>
+
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" id="btn-cancel-tx">გაუქმება</button>
+              <button type="submit" class="btn btn-primary" id="btn-save-tx">შენახვა</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  function bindTransactionEvents() {
+    const state = global.PFApp.state;
+
+    // ფილტრების ცვლილებები
+    document.getElementById('tx-filter-search')?.addEventListener('input', (e) => {
+      currentFilters.search = e.target.value;
+      updateTransactionsView();
+    });
+    document.getElementById('tx-filter-type')?.addEventListener('change', (e) => {
+      currentFilters.type = e.target.value;
+      updateTransactionsView();
+    });
+    document.getElementById('tx-filter-account')?.addEventListener('change', (e) => {
+      currentFilters.accountId = e.target.value;
+      updateTransactionsView();
+    });
+    document.getElementById('tx-filter-currency')?.addEventListener('change', (e) => {
+      currentFilters.currency = e.target.value;
+      updateTransactionsView();
+    });
+    document.getElementById('tx-filter-category')?.addEventListener('change', (e) => {
+      currentFilters.categoryId = e.target.value;
+      updateTransactionsView();
+    });
+
+    // ახალი ოპერაციის გახსნა
+    document.getElementById('btn-open-new-tx')?.addEventListener('click', () => {
+      openTransactionModal();
+    });
+
+    // მონიშვნა ჩექბოქსებით
+    document.addEventListener('change', (e) => {
+      if (e.target.classList.contains('tx-select-checkbox')) {
+        const id = e.target.dataset.id;
+        if (e.target.checked) {
+          selectedTxIds.add(id);
+        } else {
+          selectedTxIds.delete(id);
+        }
+        updateBatchBar();
+      }
+    });
+
+    // Batch Apply
+    document.getElementById('btn-batch-apply')?.addEventListener('click', async () => {
+      const catId = document.getElementById('batch-category-select')?.value;
+      if (!catId) {
+        Components.showToast('გთხოვთ აირჩიოთ კატეგორია', 'error');
+        return;
+      }
+      const ids = Array.from(selectedTxIds);
+      const count = await state.batchAssignCategory(ids, catId);
+      selectedTxIds.clear();
+      Components.showToast(`${count} ოპერაციას წარმატებით მიენიჭა კატეგორია`);
+      updateBatchBar();
+      updateTransactionsView();
+    });
+
+    document.getElementById('btn-batch-clear')?.addEventListener('click', () => {
+      selectedTxIds.clear();
+      updateBatchBar();
+      updateTransactionsView();
+    });
+
+    // Modal Close
+    document.getElementById('btn-close-tx-modal')?.addEventListener('click', () => Components.closeModal('modal-transaction'));
+    document.getElementById('btn-cancel-tx')?.addEventListener('click', () => Components.closeModal('modal-transaction'));
+
+    // Type Switcher in Modal
+    document.querySelectorAll('.tx-type-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tx-type-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const type = btn.dataset.type;
+        document.getElementById('tx-type').value = type;
+        updateModalTypeFields(type);
+      });
+    });
+
+    // Cross-Currency Checker on Account Change
+    const checkCrossCurrency = () => {
+      const fromAccId = document.getElementById('tx-account')?.value;
+      const toAccId = document.getElementById('tx-to-account')?.value;
+      const fromAcc = state.accounts.find(a => a.id === fromAccId);
+      const toAcc = state.accounts.find(a => a.id === toAccId);
+      const crossRow = document.getElementById('row-cross-currency');
+      if (fromAcc && toAcc && fromAcc.currency !== toAcc.currency) {
+        crossRow.style.display = 'grid';
+      } else {
+        crossRow.style.display = 'none';
+      }
+    };
+    document.getElementById('tx-account')?.addEventListener('change', checkCrossCurrency);
+    document.getElementById('tx-to-account')?.addEventListener('change', checkCrossCurrency);
+
+    // Edit Transaction
+    document.addEventListener('click', (e) => {
+      const editBtn = e.target.closest('.btn-edit-tx');
+      if (editBtn) {
+        const id = editBtn.dataset.id;
+        const tx = state.transactions.find(t => t.id === id);
+        if (tx) {
+          openTransactionModal(tx);
+        }
+      }
+
+      const delBtn = e.target.closest('.btn-delete-tx');
+      if (delBtn) {
+        const id = delBtn.dataset.id;
+        if (confirm('ნამდვილად გსურთ ამ ოპერაციის წაშლა?')) {
+          state.deleteTransaction(id).then(() => {
+            Components.showToast('ოპერაცია წაიშალა');
+            updateTransactionsView();
+          });
+        }
+      }
+    });
+
+    // Save Transaction Form Submit
+    document.getElementById('form-transaction')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const saveBtn = document.getElementById('btn-save-tx');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'ინახება...';
+
+      try {
+        const id = document.getElementById('tx-id').value;
+        const type = document.getElementById('tx-type').value;
+        const date = document.getElementById('tx-date').value;
+        const amount = document.getElementById('tx-amount').value;
+        const accountId = document.getElementById('tx-account').value;
+        const toAccountId = document.getElementById('tx-to-account').value;
+        const toAmount = document.getElementById('tx-to-amount').value;
+        const transferFee = document.getElementById('tx-transfer-fee').value;
+        const categoryId = document.getElementById('tx-category').value;
+        const description = document.getElementById('tx-description').value;
+        const bankTxId = document.getElementById('tx-bank-id').value;
+
+        const payload = {
+          id: id || undefined,
+          type,
+          date,
+          amount,
+          accountId,
+          toAccountId: type === 'TRANSFER' ? toAccountId : null,
+          toAmount: type === 'TRANSFER' && toAmount ? toAmount : undefined,
+          transferFee: type === 'TRANSFER' && transferFee ? transferFee : undefined,
+          categoryId: type !== 'TRANSFER' ? categoryId : null,
+          description,
+          bankTxId
+        };
+
+        await state.saveTransaction(payload);
+        Components.closeModal('modal-transaction');
+        Components.showToast('ოპერაცია წარმატებით შეინახა');
+        updateTransactionsView();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'შენახვა';
+      }
+    });
+  }
+
+  function updateModalTypeFields(type) {
+    const groupTransfer = document.getElementById('group-transfer-fields');
+    const groupCat = document.getElementById('group-category');
+    const labelAccount = document.getElementById('label-account');
+
+    if (type === 'TRANSFER') {
+      groupTransfer.style.display = 'block';
+      groupCat.style.display = 'none';
+      labelAccount.textContent = 'გადამრიცხველი ანგარიში';
+    } else {
+      groupTransfer.style.display = 'none';
+      groupCat.style.display = 'block';
+      labelAccount.textContent = 'ანგარიში';
+    }
+  }
+
+  function openTransactionModal(existingTx = null) {
+    editingTxId = existingTx ? existingTx.id : null;
+    const title = document.getElementById('modal-tx-title');
+    title.textContent = existingTx ? 'ოპერაციის რედაქტირება' : 'ახალი ოპერაცია';
+
+    const type = existingTx ? existingTx.type : 'EXPENSE';
+    document.getElementById('tx-id').value = existingTx ? existingTx.id : '';
+    document.getElementById('tx-type').value = type;
+    document.getElementById('tx-date').value = existingTx ? existingTx.date : Models.getLocalDateString();
+    document.getElementById('tx-amount').value = existingTx ? (existingTx.amount / 100).toFixed(2) : '';
+    document.getElementById('tx-account').value = existingTx ? existingTx.accountId : '';
+    document.getElementById('tx-to-account').value = existingTx && existingTx.toAccountId ? existingTx.toAccountId : '';
+    document.getElementById('tx-to-amount').value = existingTx && existingTx.toAmount ? (existingTx.toAmount / 100).toFixed(2) : '';
+    document.getElementById('tx-transfer-fee').value = existingTx && existingTx.transferFee ? (existingTx.transferFee / 100).toFixed(2) : '';
+    document.getElementById('tx-category').value = existingTx && existingTx.categoryId ? existingTx.categoryId : '';
+    document.getElementById('tx-description').value = existingTx ? (existingTx.description || '') : '';
+    document.getElementById('tx-bank-id').value = existingTx ? (existingTx.bankTxId || '') : '';
+
+    document.querySelectorAll('.tx-type-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.type === type);
+    });
+
+    updateModalTypeFields(type);
+    Components.openModal('modal-transaction');
+  }
+
+  function updateTransactionsView() {
+    const container = document.getElementById('transactions-list-container');
+    if (container) {
+      container.innerHTML = renderTransactionListItems();
+    }
+  }
+
+  function updateBatchBar() {
+    const bar = document.getElementById('batch-category-bar');
+    const count = document.getElementById('batch-selected-count');
+    if (bar && count) {
+      count.textContent = selectedTxIds.size;
+      bar.style.display = selectedTxIds.size > 0 ? 'flex' : 'none';
+    }
+  }
+
+  const TransactionsUI = {
+    render: renderTransactions,
+    openNewModal: () => openTransactionModal(null)
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = TransactionsUI;
+  }
+  if (typeof global !== 'undefined') {
+    global.PFApp = global.PFApp || {};
+    global.PFApp.TransactionsUI = TransactionsUI;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

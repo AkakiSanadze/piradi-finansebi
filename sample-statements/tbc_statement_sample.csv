@@ -1,0 +1,14 @@
+ამონაწერი ანგარიშიდან თიბისი ბანკი: GE00TB0000000987654321
+საწყისი ნაშთი: 500.00 USD
+
+თარიღი,დოკუმენტის ნომერი,დანიშნულება,თანხა,დებეტი/კრედიტი,ვალუტა,ნაშთი
+2026-08-02,TBC-10101,Amazon.com Purchase,65.20,D,USD,434.80
+2026-08-05,TBC-10102,DigitalOcean Cloud Hosting,24.00,D,USD,410.80
+2026-08-10,TBC-10103,Upwork Global Escrow Payout,1200.00,C,USD,1610.80
+2026-08-14,TBC-10104,Apple Services Monthly,9.99,D,USD,1600.81
+2026-08-20,TBC-10105,GitHub Subscription,10.00,D,USD,1590.81
+2026-08-28,TBC-10106,OpenAI API Subscription,40.00,D,USD,1550.81
+
+სულ დებეტი: 149.19 USD
+სულ კრედიტი: 1200.00 USD
+საბოლოო ნაშთი: 1550.81 USD

@@ -1,0 +1,161 @@
+/**
+ * პირადი ფინანსები - Mobile Optimization & iPhone Safari Priority
+ */
+
+/* Mobile Bottom Navigation */
+.mobile-bottom-nav {
+  display: none;
+}
+
+/* Floating Action Button (FAB) */
+.fab-add {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom) + 80px);
+  right: 20px;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, var(--color-primary), #0d9488);
+  color: #ffffff;
+  border: none;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 95;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.fab-add:active {
+  transform: scale(0.92);
+}
+
+/* Mobile Breakpoint (iPhone & Screens <= 768px) */
+@media (max-width: 768px) {
+  /* Safe Areas */
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  .app-container {
+    padding: 0 12px calc(env(safe-area-inset-bottom) + 86px) 12px;
+  }
+
+  /* Hide Desktop Nav on Mobile */
+  .desktop-nav {
+    display: none;
+  }
+
+  /* Show Mobile Bottom Navigation */
+  .mobile-bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background-color: var(--bg-card);
+    border-top: 1px solid var(--border-color);
+    z-index: 100;
+    align-items: center;
+    justify-content: space-around;
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+  }
+
+  .bottom-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 6px 8px;
+    min-width: 60px;
+    min-height: 48px; /* Touch target */
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .bottom-nav-item.active {
+    color: var(--color-primary);
+    font-weight: 700;
+  }
+
+  .bottom-nav-item svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* Prevent iOS Auto-Zoom on Form Inputs: MUST be at least 16px */
+  .form-input, .form-select, .form-textarea {
+    font-size: 16px !important;
+  }
+
+  /* Form Layout */
+  .form-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  /* Balances Grid: Single Column on Mobile */
+  .balances-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .balance-card {
+    padding: 16px;
+  }
+
+  .balance-card-amount {
+    font-size: 24px;
+  }
+
+  /* Modal bottom sheet on mobile */
+  .modal-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-dialog {
+    max-height: 85vh;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    animation: slideSheetUp 0.25s ease-out;
+  }
+
+  @keyframes slideSheetUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+
+  /* Transactions Item touch spacing */
+  .tx-item {
+    padding: 14px 12px;
+  }
+
+  .tx-desc {
+    max-width: 170px;
+  }
+
+  .toast-container {
+    left: 16px;
+    right: 16px;
+    bottom: calc(env(safe-area-inset-bottom) + 78px);
+  }
+
+  .batch-bar {
+    left: 12px;
+    right: 12px;
+    bottom: calc(env(safe-area-inset-bottom) + 76px);
+  }
+}

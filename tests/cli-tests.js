@@ -1,0 +1,414 @@
+/**
+ * პირადი ფინანსები - CLI Automated Test Suite
+ * უზრუნველყოფს ფინანსური მათემატიკის, ლოგიკის, იმპორტის და იზოლაციის სრულ შემოწმებას.
+ */
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const Money = require('../js/core/money.js');
+const Models = require('../js/core/models.js');
+const State = require('../js/core/state.js');
+const FileReaders = require('../js/import/file-readers.js');
+const BankParsers = require('../js/import/bank-parsers.js');
+const GenericMapper = require('../js/import/generic-mapper.js');
+const Deduplicator = require('../js/import/deduplicator.js');
+const AutoCategorizer = require('../js/import/auto-categorizer.js');
+const MemoryStorageEngine = require('../js/storage/memory-fallback.js');
+const DemoData = require('../js/demo/demo-data.js');
+
+let passCount = 0;
+let failCount = 0;
+
+function test(name, fn) {
+  try {
+    fn();
+    console.log(`  ✓ ${name}`);
+    passCount++;
+  } catch (err) {
+    console.error(`  ✗ ${name}`);
+    console.error(`    ${err.message}`);
+    failCount++;
+  }
+}
+
+async function asyncTest(name, fn) {
+  try {
+    await fn();
+    console.log(`  ✓ ${name}`);
+    passCount++;
+  } catch (err) {
+    console.error(`  ✗ ${name}`);
+    console.error(`    ${err.message}`);
+    failCount++;
+  }
+}
+
+async function runAllTests() {
+  console.log('\n--- 1. MONEY & CURRENCY MATH TESTS ---');
+
+  test('toCents გარდაქმნის ათწილად რიცხვებს და ტექსტებს მთელ თეთრებში', () => {
+    assert.strictEqual(Money.toCents(12.5), 1250);
+    assert.strictEqual(Money.toCents('12.50'), 1250);
+    assert.strictEqual(Money.toCents('12,50'), 1250);
+    assert.strictEqual(Money.toCents('-45.20'), -4520);
+    assert.strictEqual(Money.toCents('1 250.75 ₾'), 125075);
+    assert.strictEqual(Money.toCents('$50.25'), 5025);
+    assert.strictEqual(Money.toCents(null), 0);
+  });
+
+  test('toMajorUnits გარდაქმნის თეთრებს ათწილადად', () => {
+    assert.strictEqual(Money.toMajorUnits(1250), 12.5);
+    assert.strictEqual(Money.toMajorUnits(-4520), -45.2);
+  });
+
+  test('format აფორმატებს GEL და USD თანხებს სწორი სიმბოლოებით', () => {
+    assert.strictEqual(Money.format(1250, 'GEL'), '12.50 ₾');
+    assert.strictEqual(Money.format(1250, 'USD'), '$12.50');
+    assert.strictEqual(Money.format(-4500, 'GEL'), '-45.00 ₾');
+    assert.strictEqual(Money.format(125050, 'GEL'), '1 250.50 ₾');
+  });
+
+  test('add/subtract მუშაობს ერთი ვალუტის ფარგლებში და კრძალავს GEL/USD პირდაპირ შეკრებას', () => {
+    assert.strictEqual(Money.add(1000, 2000, 'GEL', 'GEL'), 3000);
+    assert.strictEqual(Money.subtract(3000, 1000, 'USD', 'USD'), 2000);
+    assert.throws(() => {
+      Money.add(1000, 2000, 'GEL', 'USD');
+    }, /ვალუტების შეუსაბამობა/);
+    assert.throws(() => {
+      Money.subtract(1000, 2000, 'GEL', 'USD');
+    }, /ვალუტების შეუსაბამობა/);
+  });
+
+  console.log('\n--- 2. MODELS & STATE FINANCIAL ENGINE TESTS ---');
+
+  await asyncTest('ანგარიშის შექმნა, საწყისი ნაშთი და ბალანსის გამოთვლა', async () => {
+    const storage = new MemoryStorageEngine('test_1_');
+    const state = new State.AppState(storage);
+    state.mode = 'private';
+    await state.loadAll();
+
+    // ვქმნით ანგარიშს საწყისი ნაშთით 1000 GEL
+    const accA = await state.saveAccount({
+      name: 'საქართველოს ბანკი',
+      bank: 'BOG',
+      currency: 'GEL',
+      initialBalance: 1000,
+      initialDate: '2026-08-01'
+    });
+
+    assert.strictEqual(state.getAccountBalance(accA.id), 100000); // 1000.00 GEL
+
+    // ვამატებთ შემოსავალს 500 GEL
+    const tx1 = await state.saveTransaction({
+      date: '2026-08-05',
+      type: 'INCOME',
+      amount: 500,
+      accountId: accA.id,
+      description: 'ხელფასი'
+    });
+    assert.strictEqual(state.getAccountBalance(accA.id), 150000);
+
+    // ვამატებთ ხარჯს 200 GEL
+    const tx2 = await state.saveTransaction({
+      date: '2026-08-06',
+      type: 'EXPENSE',
+      amount: 200,
+      accountId: accA.id,
+      description: 'სურსათი'
+    });
+    assert.strictEqual(state.getAccountBalance(accA.id), 130000);
+
+    // ვშლით ხარჯს -> ბალანსი ბრუნდება 1500 GEL-ზე
+    await state.deleteTransaction(tx2.id);
+    assert.strictEqual(state.getAccountBalance(accA.id), 150000);
+  });
+
+  await asyncTest('საკუთარ ანგარიშებს შორის გადარიცხვა (ერთი და განსხვავებული ვალუტა)', async () => {
+    const storage = new MemoryStorageEngine('test_2_');
+    const state = new State.AppState(storage);
+    state.mode = 'private';
+    await state.loadAll();
+
+    const accGEL1 = await state.saveAccount({ name: 'BOG GEL', currency: 'GEL', initialBalance: 1000 });
+    const accGEL2 = await state.saveAccount({ name: 'TBC GEL', currency: 'GEL', initialBalance: 200 });
+    const accUSD = await state.saveAccount({ name: 'TBC USD', currency: 'USD', initialBalance: 100 });
+
+    // 1. გადარიცხვა იმავე ვალუტაში: 300 GEL (BOG -> TBC)
+    await state.saveTransaction({
+      date: '2026-08-10',
+      type: 'TRANSFER',
+      amount: 300,
+      accountId: accGEL1.id,
+      toAccountId: accGEL2.id,
+      description: 'გადარიცხვა თიბისიში'
+    });
+
+    assert.strictEqual(state.getAccountBalance(accGEL1.id), 70000); // 1000 - 300 = 700
+    assert.strictEqual(state.getAccountBalance(accGEL2.id), 50000); // 200 + 300 = 500
+
+    // 2. გადარიცხვა სხვადასხვა ვალუტაში: BOG GEL-დან 540 GEL -> TBC USD-ში 200 USD + 5 GEL საკომისიო
+    await state.saveTransaction({
+      date: '2026-08-12',
+      type: 'TRANSFER',
+      amount: 540,
+      toAmount: 200,
+      transferFee: 5,
+      accountId: accGEL1.id,
+      toAccountId: accUSD.id,
+      description: 'კონვერტაცია დოლარში'
+    });
+
+    assert.strictEqual(state.getAccountBalance(accGEL1.id), 15500); // 700 - 540 - 5 = 155 GEL
+    assert.strictEqual(state.getAccountBalance(accUSD.id), 30000);  // 100 + 200 = 300 USD
+
+    // გადარიცხვები არ უნდა ჩაითვალოს შემოსავალში ან ხარჯში
+    const monthTotals = state.getMonthTotals('2026-08');
+    assert.strictEqual(monthTotals.GEL.income, 0);
+    assert.strictEqual(monthTotals.GEL.expense, 0);
+    assert.strictEqual(monthTotals.USD.income, 0);
+    assert.strictEqual(monthTotals.USD.expense, 0);
+
+    // საერთო ნაშთები ვალუტების მიხედვით
+    const totalBals = state.getTotalBalances();
+    assert.strictEqual(totalBals.GEL, 65500); // 155 + 500 = 655 GEL
+    assert.strictEqual(totalBals.USD, 30000); // 300 USD
+  });
+
+  await asyncTest('ბიუჯეტის მართვა და წინა თვიდან კოპირება', async () => {
+    const storage = new MemoryStorageEngine('test_3_');
+    const state = new State.AppState(storage);
+    state.mode = 'private';
+    await state.loadAll();
+
+    const acc = await state.saveAccount({ name: 'BOG', currency: 'GEL', initialBalance: 2000 });
+    const cat = await state.saveCategory({ name: 'სასურსათო', type: 'EXPENSE' });
+
+    // ვქმნით ბიუჯეტს 2026-07 თვისთვის
+    await state.saveBudget({
+      month: '2026-07',
+      categoryId: cat.id,
+      currency: 'GEL',
+      limitAmount: 500
+    });
+
+    // ვაკოპირებთ 2026-08 თვეში
+    const copiedCount = await state.copyBudgetsFromPreviousMonth('2026-08');
+    assert.strictEqual(copiedCount, 1);
+
+    // განმეორებით კოპირება არ უნდა ქმნიდეს დუბლიკატს
+    const secondCopyCount = await state.copyBudgetsFromPreviousMonth('2026-08');
+    assert.strictEqual(secondCopyCount, 0);
+
+    // ვამატებთ ხარჯს 350 GEL 2026-08 თვეში
+    await state.saveTransaction({
+      date: '2026-08-10',
+      type: 'EXPENSE',
+      amount: 350,
+      accountId: acc.id,
+      categoryId: cat.id,
+      description: 'ნიკორა'
+    });
+
+    const statuses = state.getBudgetStatuses('2026-08');
+    assert.strictEqual(statuses.length, 1);
+    assert.strictEqual(statuses[0].spent, 35000);
+    assert.strictEqual(statuses[0].remaining, 15000);
+    assert.strictEqual(statuses[0].percent, 70);
+    assert.strictEqual(statuses[0].isOver, false);
+  });
+
+  await asyncTest('დანაზოგის მიზნები არ ცვლის ანგარიშის ნაშთს', async () => {
+    const storage = new MemoryStorageEngine('test_4_');
+    const state = new State.AppState(storage);
+    state.mode = 'private';
+    await state.loadAll();
+
+    const acc = await state.saveAccount({ name: 'BOG', currency: 'GEL', initialBalance: 1000 });
+    const goal = await state.saveGoal({
+      title: 'ავტომობილი',
+      currency: 'GEL',
+      targetAmount: 5000,
+      currentAmount: 1000
+    });
+
+    const initialAccBalance = state.getAccountBalance(acc.id);
+
+    // ვამატებთ მიზანზე 500 GEL შენატანის ლოგს
+    await state.addGoalLog(goal.id, 500, 'DEPOSIT', 'შენატანი');
+
+    const updatedGoal = state.goals.find(g => g.id === goal.id);
+    assert.strictEqual(updatedGoal.currentAmount, 150000); // 1500.00 GEL
+
+    // ანგარიშის ნაშთი უცვლელი უნდა დარჩეს!
+    assert.strictEqual(state.getAccountBalance(acc.id), initialAccBalance);
+
+    // ტრანზაქციების რაოდენობა 0 უნდა დარჩეს!
+    assert.strictEqual(state.transactions.length, 0);
+  });
+
+  console.log('\n--- 3. STATEMENT IMPORTERS & BANK PARSERS TESTS ---');
+
+  test('Bank of Georgia (BOG) CSV ამონაწერის პარსინგი', () => {
+    const csvContent = fs.readFileSync(path.join(__dirname, '../sample-statements/bog_statement_sample.csv'), 'utf8');
+    const rows = FileReaders.parseCSV(csvContent);
+    const transactions = BankParsers.parseBOGTable(rows);
+
+    assert(transactions.length > 0, 'BOG ტრანზაქციები ვერ მოიძებნა');
+    assert.strictEqual(transactions[0].date, '2026-08-01');
+    assert.strictEqual(transactions[0].type, 'EXPENSE');
+    assert.strictEqual(transactions[0].amount, 4550); // 45.50 GEL
+    assert.strictEqual(transactions[0].bankTxId, 'BOG-TX-9901');
+
+    // შემოწმება შემოსავალზე
+    const salaryTx = transactions.find(t => t.description.includes('ხელფასის ჩარიცხვა'));
+    assert(salaryTx, 'ხელფასის ჩანაწერი ვერ მოიძებნა');
+    assert.strictEqual(salaryTx.type, 'INCOME');
+    assert.strictEqual(salaryTx.amount, 320000);
+
+    // შეჯამებები და საწყისი ნაშთი არ უნდა მოხვდეს სიაში
+    const summaryFound = transactions.some(t => t.description.includes('საბოლოო ნაშთი') || t.description.includes('საწყისი ნაშთი'));
+    assert.strictEqual(summaryFound, false, 'შეჯამებები ოპერაციად ჩაითვალა!');
+  });
+
+  test('TBC Bank CSV ამონაწერის პარსინგი (დოლარის ანგარიში)', () => {
+    const csvContent = fs.readFileSync(path.join(__dirname, '../sample-statements/tbc_statement_sample.csv'), 'utf8');
+    const rows = FileReaders.parseCSV(csvContent);
+    const transactions = BankParsers.parseTBCTable(rows);
+
+    assert(transactions.length > 0, 'TBC ტრანზაქციები ვერ მოიძებნა');
+    assert.strictEqual(transactions[0].date, '2026-08-02');
+    assert.strictEqual(transactions[0].type, 'EXPENSE');
+    assert.strictEqual(transactions[0].amount, 6520); // 65.20 USD
+    assert.strictEqual(transactions[0].currency, 'USD');
+
+    const creditTx = transactions.find(t => t.description.includes('Upwork'));
+    assert(creditTx, 'Upwork ჩანაწერი ვერ მოიძებნა');
+    assert.strictEqual(creditTx.type, 'INCOME');
+    assert.strictEqual(creditTx.amount, 120000); // 1200.00 USD
+  });
+
+  test('Liberty Bank CSV ამონაწერის პარსინგი', () => {
+    const csvContent = fs.readFileSync(path.join(__dirname, '../sample-statements/liberty_statement_sample.csv'), 'utf8');
+    const rows = FileReaders.parseCSV(csvContent);
+    const transactions = BankParsers.parseLibertyTable(rows);
+
+    assert.strictEqual(transactions.length, 4);
+    assert.strictEqual(transactions[0].bankTxId, 'LB-7701');
+    assert.strictEqual(transactions[0].type, 'EXPENSE');
+    assert.strictEqual(transactions[2].type, 'INCOME');
+    assert.strictEqual(transactions[2].amount, 25000); // 250.00 GEL
+  });
+
+  test('BOG ტექსტური PDF ამონაწერის პარსინგი', () => {
+    const sampleLines = [
+      'Bank of Georgia Statement Account: GE29BG0000000123456789',
+      'Date | Details | Amount | Currency | DocNo',
+      '2026-08-01 | Grocery Store Nikora | -45.50 | GEL | BOG-PDF-101',
+      '2026-08-05 | Salary Transfer Innovation LLC | 3200.00 | GEL | BOG-PDF-102',
+      'Final Balance: 3949.10 GEL'
+    ];
+    const transactions = BankParsers.parsePdfLines(sampleLines, 'BOG');
+    assert.strictEqual(transactions.length, 2);
+    assert.strictEqual(transactions[0].amount, 4550);
+    assert.strictEqual(transactions[0].type, 'EXPENSE');
+    assert.strictEqual(transactions[1].amount, 320000);
+    assert.strictEqual(transactions[1].type, 'INCOME');
+  });
+
+  test('Generic Column Mapping ოსტატი უცნობი ცხრილებისთვის', () => {
+    const csvContent = fs.readFileSync(path.join(__dirname, '../sample-statements/generic_statement_sample.csv'), 'utf8');
+    const rows = FileReaders.parseCSV(csvContent);
+
+    const mapping = {
+      skipRows: 1,
+      dateCol: 0,
+      descCol: 1,
+      amountMode: 'SINGLE',
+      amountCol: 2,
+      idCol: 3
+    };
+
+    const transactions = GenericMapper.parseWithMapping(rows, mapping);
+    assert.strictEqual(transactions.length, 4);
+    assert.strictEqual(transactions[0].date, '2026-08-10');
+    assert.strictEqual(transactions[0].amount, 14500);
+    assert.strictEqual(transactions[0].bankTxId, 'GEN-501');
+    assert.strictEqual(transactions[2].type, 'EXPENSE'); // -600.00 -> EXPENSE
+    assert.strictEqual(transactions[2].amount, 60000);
+  });
+
+  console.log('\n--- 4. DEDUPLICATION & AUTO-CATEGORIZATION TESTS ---');
+
+  test('დუბლიკატების გამოვლენა საბანკო ID-ით და თარიღი/თანხით', () => {
+    const existing = [
+      { id: 'tx_old_1', date: '2026-08-01', amount: 4550, type: 'EXPENSE', description: 'ნიკორა', bankTxId: 'BOG-TX-9901', accountId: 'acc_1' },
+      { id: 'tx_old_2', date: '2026-08-03', amount: 2830, type: 'EXPENSE', description: 'აფთიაქი PSP', bankTxId: null, accountId: 'acc_1' }
+    ];
+
+    const incoming = [
+      { date: '2026-08-01', amount: 4550, type: 'EXPENSE', description: 'სასურსათო მაღაზია ნიკორა', bankTxId: 'BOG-TX-9901' },
+      { date: '2026-08-03', amount: 2830, type: 'EXPENSE', description: 'აფთიაქი PSP', bankTxId: null },
+      { date: '2026-08-05', amount: 10000, type: 'EXPENSE', description: 'ახალი ხარჯი', bankTxId: 'BOG-TX-9999' }
+    ];
+
+    const checked = Deduplicator.detectDuplicates(incoming, existing, 'acc_1');
+    assert.strictEqual(checked[0].isDuplicate, true);
+    assert(checked[0].duplicateReason.includes('საბანკო ID'));
+    assert.strictEqual(checked[1].isDuplicate, true);
+    assert(checked[1].duplicateReason.includes('იდენტური თარიღი'));
+    assert.strictEqual(checked[2].isDuplicate, false);
+  });
+
+  test('ავტო-კატეგორიზაციის წესების მორგება არსებული ხელით არჩეულის შენარჩუნებით', () => {
+    const rules = [
+      { id: 'r1', keyword: 'ნიკორა', categoryId: 'cat_groceries' },
+      { id: 'r2', keyword: 'ხელფას', categoryId: 'cat_salary' }
+    ];
+
+    const txs = [
+      { id: '1', description: 'სუპერმარკეტი ნიკორა', categoryId: null },
+      { id: '2', description: 'ხელფასის ჩარიცხვა', categoryId: 'cat_custom' } // უკვე მინიჭებული
+    ];
+
+    const categorized = AutoCategorizer.applyRulesToTransactions(txs, rules, { overwriteManual: false });
+    assert.strictEqual(categorized[0].categoryId, 'cat_groceries');
+    assert.strictEqual(categorized[1].categoryId, 'cat_custom'); // არ გადაეწერა!
+  });
+
+  console.log('\n--- 5. DEMO MODE & BACKUP RESTORE TESTS ---');
+
+  await asyncTest('დემო რეჟიმის მონაცემების ჩატვირთვა და იზოლაცია', async () => {
+    const demoData = DemoData.getDemoData();
+    assert(demoData.accounts.length >= 3, 'დემოში უნდა იყოს მინიმუმ 3 ანგარიში');
+    assert(demoData.transactions.length >= 10, 'დემოში უნდა იყოს მინიმუმ 10 ოპერაცია');
+    assert(demoData.budgets.length >= 3, 'დემოში უნდა იყოს ბიუჯეტები');
+    assert(demoData.goals.length >= 2, 'დემოში უნდა იყოს მიზნები');
+
+    const storage = new MemoryStorageEngine('demo_test_');
+    const state = new State.AppState(storage);
+    await state.setMode('demo');
+
+    assert.strictEqual(state.mode, 'demo');
+    assert(state.accounts.length > 0);
+
+    // გადართვა პირად რეჟიმზე
+    await state.setMode('private');
+    assert.strictEqual(state.mode, 'private');
+    // პირად რეჟიმში დემო ანგარიშები არ უნდა იყოს!
+    assert.strictEqual(state.accounts.length, 0);
+  });
+
+  console.log(`\n========================================`);
+  console.log(`ტესტების შედეგი: ჩაბარდა: ${passCount} | ჩაიჭრა: ${failCount}`);
+  console.log(`========================================\n`);
+
+  if (failCount > 0) {
+    process.exit(1);
+  }
+}
+
+runAllTests().catch(err => {
+  console.error('ტესტების შესრულების კრიტიკული შეცდომა:', err);
+  process.exit(1);
+});
