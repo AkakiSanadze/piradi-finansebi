@@ -2,6 +2,9 @@
 
 ქართულენოვანი, 100% ლოკალური და პრივატული პირადი ფინანსების მართვის სისტემა, შექმნილი სუფთა HTML5, CSS3 და თანამედროვე JavaScript (Vanilla JS) ტექნოლოგიებით.
 
+- **🌐 Live Production:** [https://piradi-finansebi.vercel.app](https://piradi-finansebi.vercel.app)
+- **📦 GitHub Repository:** [https://github.com/AkakiSanadze/piradi-finansebi](https://github.com/AkakiSanadze/piradi-finansebi)
+
 აპლიკაცია მუშაობს **ყოველგვარი სერვერის, რეგისტრაციის, გარე მონაცემთა ბაზისა და ინტერნეტ-კავშირის გარეშე**.
 
 ---
