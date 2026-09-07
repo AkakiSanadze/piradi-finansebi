@@ -150,6 +150,7 @@
     }
 
     const categoriesMap = new Map(state.categories.map(c => [c.id, c]));
+    const accountsMap = new Map(state.accounts.map(a => [a.id, a]));
     const allFilteredSelected = filtered.length > 0 && filtered.every(t => selectedTxIds.has(t.id));
 
     return `
