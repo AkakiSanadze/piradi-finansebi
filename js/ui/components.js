@@ -33,6 +33,7 @@
     'edit': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
     'search': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
     'shield-check': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>',
+    'monitor': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
     'moon': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
     'sun': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
     'x': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
@@ -60,6 +61,7 @@
 
   // Toasts
   function showToast(message, type = 'success', duration = 3000) {
+    if (typeof document === 'undefined') return;
     let container = document.getElementById('toast-container');
     if (!container) {
       container = document.createElement('div');
@@ -88,6 +90,7 @@
   }
 
   function openModal(modalId) {
+    if (typeof document === 'undefined') return;
     const modal = document.getElementById(modalId);
     if (modal) {
       modal.classList.add('open');
@@ -96,6 +99,7 @@
   }
 
   function closeModal(modalId) {
+    if (typeof document === 'undefined') return;
     const modal = document.getElementById(modalId);
     if (modal) {
       modal.classList.remove('open');
@@ -132,28 +136,118 @@
       .replace(/'/g, '&#039;');
   }
 
-  // თემა (Light / Dark Mode)
-  function initTheme() {
-    const saved = localStorage.getItem('pf_theme');
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const theme = saved || (prefersDark ? 'dark' : 'light');
-    setTheme(theme);
+  // თემა (System / Light / Dark Mode)
+  let systemThemeListenerBound = false;
+
+  function getSystemPreference() {
+    return (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
   }
 
-  function setTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('pf_theme', theme);
-    const themeBtn = document.getElementById('theme-toggle-btn');
-    if (themeBtn) {
-      themeBtn.innerHTML = renderIcon(theme === 'dark' ? 'sun' : 'moon', 20);
-      themeBtn.title = theme === 'dark' ? 'ღია თემა' : 'მუქი თემა';
+  function getThemeMode() {
+    if (typeof localStorage === 'undefined') return 'system';
+    return localStorage.getItem('pf_theme_mode') || localStorage.getItem('pf_theme') || 'system';
+  }
+
+  function initTheme() {
+    const savedMode = getThemeMode();
+    setTheme(savedMode, false);
+
+    if (!systemThemeListenerBound && typeof window !== 'undefined' && window.matchMedia) {
+      systemThemeListenerBound = true;
+      try {
+        const mql = window.matchMedia('(prefers-color-scheme: dark)');
+        const handler = () => {
+          if (getThemeMode() === 'system') {
+            applyResolvedTheme('system', false);
+          }
+        };
+        if (mql.addEventListener) {
+          mql.addEventListener('change', handler);
+        } else if (mql.addListener) {
+          mql.addListener(handler);
+        }
+      } catch (e) {}
+    }
+  }
+
+  function setTheme(mode, showNotification = true) {
+    if (!['system', 'light', 'dark'].includes(mode)) {
+      mode = 'system';
+    }
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('pf_theme_mode', mode);
+      localStorage.setItem('pf_theme', mode);
+    }
+    applyResolvedTheme(mode, showNotification);
+  }
+
+  function applyResolvedTheme(mode, showNotification = false) {
+    const resolvedTheme = mode === 'system' ? getSystemPreference() : mode;
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', resolvedTheme);
+      document.documentElement.setAttribute('data-theme-mode', mode);
+
+      // განვაახლოთ <meta name="theme-color">
+      const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+      if (metaThemeColor) {
+        metaThemeColor.setAttribute('content', resolvedTheme === 'dark' ? '#090d16' : '#0284c7');
+      }
+
+      // განვაახლოთ ჰედერში არსებული ღილაკი
+      const themeBtn = document.getElementById('theme-toggle-btn');
+      if (themeBtn) {
+        let iconName = 'monitor';
+        let title = 'თემა: სისტემური (ავტო)';
+        if (mode === 'light') {
+          iconName = 'sun';
+          title = 'თემა: ღია';
+        } else if (mode === 'dark') {
+          iconName = 'moon';
+          title = 'თემა: მუქი';
+        } else {
+          title = `თემა: სისტემური (${resolvedTheme === 'dark' ? 'მუქი' : 'ღია'})`;
+        }
+        themeBtn.innerHTML = renderIcon(iconName, 20);
+        themeBtn.title = title;
+      }
+
+      // განვაახლოთ პარამეტრების გვერდზე არსებული ღილაკები
+      document.querySelectorAll('.theme-choice-btn').forEach(btn => {
+        const btnMode = btn.dataset.themeMode;
+        const isActive = btnMode === mode;
+        btn.classList.toggle('active', isActive);
+        if (isActive) {
+          btn.classList.add('btn-primary');
+          btn.classList.remove('btn-secondary');
+        } else {
+          btn.classList.remove('btn-primary');
+          btn.classList.add('btn-secondary');
+        }
+      });
+    }
+
+    if (showNotification) {
+      const names = {
+        system: `სისტემური თემა (${resolvedTheme === 'dark' ? 'მუქი' : 'ღია'})`,
+        light: 'ღია თემა',
+        dark: 'მუქი თემა'
+      };
+      showToast(`გააქტიურდა ${names[mode] || mode}`);
     }
   }
 
   function toggleTheme() {
-    const current = document.documentElement.getAttribute('data-theme') || 'light';
-    const next = current === 'dark' ? 'light' : 'dark';
-    setTheme(next);
+    const currentMode = getThemeMode();
+    // ციკლი: system -> light -> dark -> system
+    let nextMode = 'system';
+    if (currentMode === 'system') {
+      nextMode = 'light';
+    } else if (currentMode === 'light') {
+      nextMode = 'dark';
+    } else {
+      nextMode = 'system';
+    }
+    setTheme(nextMode, true);
   }
 
   const Components = {
@@ -166,7 +260,8 @@
     escapeHtml,
     initTheme,
     toggleTheme,
-    setTheme
+    setTheme,
+    getThemeMode
   };
 
   if (typeof module !== 'undefined' && module.exports) {

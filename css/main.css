@@ -87,6 +87,45 @@
   --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.6);
 }
 
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-app: #090d16;
+    --bg-card: #111827;
+    --bg-card-hover: #1f2937;
+    --bg-surface: #1e293b;
+    --bg-surface-elevated: #1f2937;
+    --border-color: #1f2937;
+    --border-subtle: #334155;
+
+    --text-primary: #f8fafc;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --text-inverse: #090d16;
+
+    --color-primary: #38bdf8;
+    --color-primary-hover: #7dd3fc;
+    --color-primary-subtle: #082f49;
+
+    --color-income: #34d399;
+    --color-income-subtle: #064e3b;
+    --color-expense: #f87171;
+    --color-expense-subtle: #450a0a;
+    --color-transfer: #a78bfa;
+    --color-transfer-subtle: #2e1065;
+    --color-warning: #fbbf24;
+    --color-warning-subtle: #451a03;
+
+    --currency-gel: #2dd4bf;
+    --currency-gel-subtle: #134e4a;
+    --currency-usd: #60a5fa;
+    --currency-usd-subtle: #1e3a8a;
+
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.5);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.6);
+  }
+}
+
 /* Base Reset */
 *, *::before, *::after {
   box-sizing: border-box;

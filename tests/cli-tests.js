@@ -568,6 +568,23 @@ async function runAllTests() {
     assert.strictEqual(migrated.textColor, '#2c481f');
   });
 
+  console.log('\n--- 7. THEME MODES (SYSTEM, LIGHT, DARK) TESTS ---');
+  test('თემის რეჟიმების გადართვა (system -> light -> dark -> system)', () => {
+    const Components = require('../js/ui/components.js');
+    localStorage.clear();
+    Components.setTheme('system', false);
+    assert.strictEqual(Components.getThemeMode(), 'system');
+
+    Components.toggleTheme();
+    assert.strictEqual(Components.getThemeMode(), 'light');
+
+    Components.toggleTheme();
+    assert.strictEqual(Components.getThemeMode(), 'dark');
+
+    Components.toggleTheme();
+    assert.strictEqual(Components.getThemeMode(), 'system');
+  });
+
   console.log(`\n========================================`);
   console.log(`ტესტების შედეგი: ჩაბარდა: ${passCount} | ჩაიჭრა: ${failCount}`);
   console.log(`========================================\n`);

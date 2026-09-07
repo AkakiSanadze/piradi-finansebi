@@ -20,8 +20,30 @@
 
     const categories = state.categories;
     const rules = state.rules;
+    const currentThemeMode = (Components.getThemeMode && Components.getThemeMode()) || (typeof localStorage !== 'undefined' ? localStorage.getItem('pf_theme_mode') : 'system') || 'system';
 
     container.innerHTML = `
+      <!-- Appearance & Theme Card -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">გაფორმება და თემა</h2>
+        </div>
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">
+          აირჩიეთ აპლიკაციის ვიზუალური თემა ან მიაბით თქვენი მოწყობილობის სისტემურ რეჟიმს.
+        </p>
+        <div class="theme-selector-group" style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn ${currentThemeMode === 'system' ? 'btn-primary active' : 'btn-secondary'} theme-choice-btn" data-theme-mode="system" style="flex: 1; min-width: 120px; justify-content: center; gap: 8px;">
+            ${Components.renderIcon('monitor', 17)} <span>სისტემური</span>
+          </button>
+          <button type="button" class="btn ${currentThemeMode === 'light' ? 'btn-primary active' : 'btn-secondary'} theme-choice-btn" data-theme-mode="light" style="flex: 1; min-width: 120px; justify-content: center; gap: 8px;">
+            ${Components.renderIcon('sun', 17)} <span>ღია</span>
+          </button>
+          <button type="button" class="btn ${currentThemeMode === 'dark' ? 'btn-primary active' : 'btn-secondary'} theme-choice-btn" data-theme-mode="dark" style="flex: 1; min-width: 120px; justify-content: center; gap: 8px;">
+            ${Components.renderIcon('moon', 17)} <span>მუქი</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Storage Status Card -->
       <div class="card">
         <div class="card-header">
@@ -267,6 +289,16 @@
 
   function bindSettingsEvents() {
     const state = global.PFApp.state;
+
+    // Theme Switcher buttons
+    document.querySelectorAll('.theme-choice-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.themeMode;
+        if (mode && global.PFApp.Components) {
+          global.PFApp.Components.setTheme(mode, true);
+        }
+      });
+    });
 
     // Export Backup
     document.getElementById('btn-export-backup')?.addEventListener('click', async () => {
