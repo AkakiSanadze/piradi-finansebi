@@ -10,6 +10,13 @@
   <meta name="description" content="პირადი ფინანსების პრივატული და ავტონომიური ვებაპლიკაცია">
 
   <title>პირადი ფინანსები</title>
+  <script>
+    if (typeof window !== 'undefined' && window.location.protocol !== 'file:' && !document.querySelector('base')) {
+      var b = document.createElement('base');
+      b.href = '/';
+      document.head.appendChild(b);
+    }
+  </script>
 
   <!-- Web App Manifest -->
   <link rel="manifest" href="manifest.webmanifest">
